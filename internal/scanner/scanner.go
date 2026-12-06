@@ -249,7 +249,7 @@ func (s *Scanner) scanComment() {
 	if s.ch == '/' && s.peek() == '/' {
 		s.next()
 		s.next()
-		for s.ch != -1 && s.ch != '\n' {
+		for s.ch != -1 && s.ch != '\n' && s.ch != '\r' {
 			s.next()
 		}
 		return
