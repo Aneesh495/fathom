@@ -17,12 +17,12 @@ type File struct {
 	lineStarts []int
 }
 
-// NewFile indexes newlines in src. The file retains src as given.
+// NewFile indexes LF, CRLF, and bare CR line endings without rewriting src.
 func NewFile(name, src string) *File {
 	f := &File{Name: name, Src: src}
 	f.lineStarts = []int{0}
 	for i := 0; i < len(src); i++ {
-		if src[i] == '\n' {
+		if src[i] == '\n' || (src[i] == '\r' && (i+1 == len(src) || src[i+1] != '\n')) {
 			f.lineStarts = append(f.lineStarts, i+1)
 		}
 	}
