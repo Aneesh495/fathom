@@ -238,3 +238,29 @@ func TestUnicodeIdentAndIllegal(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestBareCarriageReturnEndsLineCommentAndAdvancesSpan(t *testing.T) {
+	f := span.NewFile("cr.scala", "val x = 1 // comment\rval y = 2\r\nval z = 3")
+	tokens, ds := Scan(f)
+	if ds != nil {
+		t.Fatalf("unexpected diagnostics: %v", ds)
+	}
+	var vals []token.Token
+	for _, tok := range tokens {
+		if tok.Kind == token.Val {
+			vals = append(vals, tok)
+		}
+	}
+	if len(vals) != 3 {
+		t.Fatalf("got %d val tokens, want 3", len(vals))
+	}
+	for i, tok := range vals {
+		p := tok.Span.Position()
+		if p.Line != i+1 || p.Col != 1 {
+			t.Fatalf("val %d at %d:%d", i+1, p.Line, p.Col)
+		}
+	}
+	if got := f.LineText(1); got != "val x = 1 // comment" {
+		t.Fatalf("first line: %q", got)
+	}
+}
