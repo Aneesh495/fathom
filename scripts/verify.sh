@@ -18,8 +18,11 @@ echo "test"
 go test ./...
 
 echo "examples"
-go run ./cmd/fathom run examples/fact.scala >/tmp/fathom-fact.out
-grep -q 720 /tmp/fathom-fact.out
+fact_out="$(go run ./cmd/fathom run examples/fact.scala)"
+if [[ "$fact_out" != "720" ]]; then
+  printf 'factorial example: expected 720, got %q\n' "$fact_out" >&2
+  exit 1
+fi
 go run ./cmd/fathom check examples/list.scala >/dev/null
 
 echo "ok"
