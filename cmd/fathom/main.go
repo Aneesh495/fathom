@@ -24,11 +24,12 @@ func run(args []string, stdout, stderr io.Writer) error {
 	switch args[0] {
 	case "run", "eval", "check", "dis":
 		if len(args) != 2 {
-			return usage(stderr)
+			_ = usage(stderr)
+			return fmt.Errorf("%s requires exactly one source file", args[0])
 		}
 		return command(args[0], args[1], stdout, stderr)
 	case "help", "-h", "--help":
-		return usage(stderr)
+		return usage(stdout)
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
 	}
