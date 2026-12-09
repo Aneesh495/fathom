@@ -12,7 +12,5 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.25"
-      - run: gofmt -l .
-      - run: go vet ./...
-      - run: go test ./...
-      - run: go run ./cmd/fathom run examples/fact.scala
+      - name: Check formatting, tests, and exact example output
+        run: make verify
