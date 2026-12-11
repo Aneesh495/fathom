@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -49,41 +50,45 @@ func command(cmd, path string, stdout, stderr io.Writer) error {
 	}
 	switch cmd {
 	case "check":
-		fmt.Fprintf(stdout, "checked %s\n", path)
-		return nil
+		_, err := fmt.Fprintf(stdout, "checked %s\n", path)
+		return err
 	case "eval":
 		res, err := driver.Eval(info)
-		writeResult(stdout, res.Value, res.Output)
-		return err
+		return errors.Join(err, writeResult(stdout, res.Value, res.Output))
 	case "dis":
 		res, err := driver.Compile(info)
 		if res.Prog != nil {
 			for _, fn := range res.Prog.Funcs {
-				fmt.Fprintln(stdout, compile.Disasm(fn))
+				if _, writeErr := fmt.Fprintln(stdout, compile.Disasm(fn)); writeErr != nil {
+					return errors.Join(err, writeErr)
+				}
 			}
 		}
 		return err
 	default:
 		res, err := driver.Compile(info)
-		writeResult(stdout, res.Value, res.Output)
-		return err
+		return errors.Join(err, writeResult(stdout, res.Value, res.Output))
 	}
 }
 
-func writeResult(w io.Writer, value, output string) {
+func writeResult(w io.Writer, value, output string) error {
 	if output != "" {
-		fmt.Fprint(w, output)
 		if !strings.HasSuffix(output, "\n") {
-			fmt.Fprintln(w)
+			output += "\n"
+		}
+		if _, err := io.WriteString(w, output); err != nil {
+			return err
 		}
 	}
 	if value != "" && value != "()" {
-		fmt.Fprintln(w, value)
+		_, err := fmt.Fprintln(w, value)
+		return err
 	}
+	return nil
 }
 
 func usage(w io.Writer) error {
-	fmt.Fprint(w, `fathom is a Scala 3 kernel.
+	_, err := io.WriteString(w, `fathom is a Scala 3 kernel.
 
 Usage:
   fathom run <file.scala>     compile and execute on the bytecode machine
@@ -92,5 +97,5 @@ Usage:
   fathom dis <file.scala>     print bytecode
 
 `)
-	return nil
+	return err
 }
