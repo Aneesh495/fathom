@@ -754,6 +754,19 @@ func (c *compiler) apply(e *ast.ApplyExpr) {
 	}
 	if sel, ok := e.Fun.(*ast.SelectExpr); ok {
 		sym := c.info.Syms[sel]
+		if sym != nil && sym.Builtin == types.BuiltinCharAt {
+			// charAt has no opcode of its own; dispatch it like the other
+			// primitive methods so the machine can handle the receiver.
+			c.expr(sel.X)
+			for _, a := range e.Args {
+				c.expr(a)
+			}
+			name := c.addConst(Const{Tag: ConstString, S: sym.Name})
+			c.code.U16U8(bc.OpCallVirt, name, byte(len(e.Args)+1))
+			c.pop(len(e.Args) + 1)
+			c.push(1)
+			return
+		}
 		if sym != nil && sym.Builtin != types.BuiltinNone {
 			c.expr(sel.X)
 			for _, a := range e.Args {
