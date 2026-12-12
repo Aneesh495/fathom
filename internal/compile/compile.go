@@ -754,8 +754,8 @@ func (c *compiler) apply(e *ast.ApplyExpr) {
 	}
 	if sel, ok := e.Fun.(*ast.SelectExpr); ok {
 		sym := c.info.Syms[sel]
-		if sym != nil && sym.Builtin == types.BuiltinCharAt {
-			// charAt has no opcode of its own; dispatch it like the other
+		if sym != nil && (sym.Builtin == types.BuiltinSubstring || sym.Builtin == types.BuiltinCharAt) {
+			// substring and charAt have no opcode of their own; dispatch them like the other
 			// primitive methods so the machine can handle the receiver.
 			c.expr(sel.X)
 			for _, a := range e.Args {
