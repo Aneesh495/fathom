@@ -532,6 +532,22 @@ func (m *Machine) apply(e *ast.ApplyExpr) Value {
 			return m.callSym(sym, m.this, args, m.info.Evidence[e])
 		}
 	}
+	// A nullary method selected without parentheses is already invoked by
+	// selectExpr, so evaluating b.get as the callee of b.get() would try to
+	// call its result. Dispatch selected methods here with the written arguments.
+	if sel, ok := e.Fun.(*ast.SelectExpr); ok {
+		if sym := m.info.Syms[sel]; sym != nil && sym.Kind == types.SymMethod && sym.Builtin == types.BuiltinNone {
+			recv := m.expr(sel.X)
+			if m.err != nil || m.ret {
+				return m.retVal
+			}
+			args := m.args(e.Args)
+			if m.err != nil || m.ret {
+				return m.retVal
+			}
+			return m.callSym(sym, recv, args, m.info.Evidence[e])
+		}
+	}
 	fun := m.expr(e.Fun)
 	if m.err != nil || m.ret {
 		return m.retVal
