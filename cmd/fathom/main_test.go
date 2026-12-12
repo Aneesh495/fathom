@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -29,5 +31,22 @@ func TestCLIPropagatesOutputFailure(t *testing.T) {
 				t.Fatalf("expected full output sink error, got %v", err)
 			}
 		})
+	}
+}
+
+func TestDisassembleDoesNotExecuteMain(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "division.scala")
+	if err := os.WriteFile(source, []byte("def main(): Int = 1 / 0\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout bytes.Buffer
+	if err := run([]string{"dis", source}, &stdout, io.Discard); err != nil {
+		t.Fatalf("disassembly tried to execute main: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "main") {
+		t.Fatalf("expected bytecode for main, got %q", stdout.String())
+	}
+	if err := run([]string{"run", source}, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "division by zero") {
+		t.Fatalf("execution should still report division by zero: %v", err)
 	}
 }

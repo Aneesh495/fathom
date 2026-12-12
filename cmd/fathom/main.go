@@ -56,9 +56,9 @@ func command(cmd, path string, stdout, stderr io.Writer) error {
 		res, err := driver.Eval(info)
 		return errors.Join(err, writeResult(stdout, res.Value, res.Output))
 	case "dis":
-		res, err := driver.Compile(info)
-		if res.Prog != nil {
-			for _, fn := range res.Prog.Funcs {
+		prog, err := compile.Compile(info)
+		if prog != nil {
+			for _, fn := range prog.Funcs {
 				if _, writeErr := fmt.Fprintln(stdout, compile.Disasm(fn)); writeErr != nil {
 					return errors.Join(err, writeErr)
 				}
