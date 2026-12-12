@@ -308,6 +308,8 @@ func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
 					return val{}, m.error("substring index out of bounds")
 				}
 				fr.push(val{tag: tString, s: string(runes[from:until])})
+				continue
+			}
 			if len(args) == 1 && (args[0].tag == tBool || args[0].tag == tInt || args[0].tag == tFloat || args[0].tag == tString) && name == "toString" {
 				fr.push(val{tag: tString, s: m.show(args[0])})
 				continue
