@@ -100,6 +100,16 @@ func (m *Machine) builtin(op types.Builtin, recv Value, args []Value) Value {
 			return m.fail("substring index out of bounds")
 		}
 		return str(string(runes[from:until]))
+	case types.BuiltinCharAt:
+		if recv.Tag != VString {
+			return m.fail("charAt of non-string")
+		}
+		runes := []rune(recv.S)
+		i := arg(0).I
+		if i < 0 || i >= int64(len(runes)) {
+			return m.fail("charAt index out of bounds")
+		}
+		return Value{Tag: VChar, C: runes[i]}
 	default:
 		return m.fail("unimplemented primitive")
 	}
