@@ -7,6 +7,7 @@ package vm
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/Aneesh495/fathom/internal/bc"
@@ -24,6 +25,7 @@ const (
 	tString
 	tObj
 	tClos
+	tChar
 )
 
 type val struct {
@@ -318,10 +320,10 @@ func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
 				if args[1].i < 0 || args[1].i >= int64(len(runes)) {
 					return val{}, m.error("charAt index out of bounds")
 				}
-				fr.push(val{tag: tInt, i: int64(runes[args[1].i])})
+				fr.push(val{tag: tChar, i: int64(runes[args[1].i])})
 				continue
 			}
-			if len(args) == 1 && (args[0].tag == tBool || args[0].tag == tInt || args[0].tag == tFloat || args[0].tag == tString) && name == "toString" {
+			if len(args) == 1 && (args[0].tag == tBool || args[0].tag == tInt || args[0].tag == tFloat || args[0].tag == tString || args[0].tag == tChar) && name == "toString" {
 				fr.push(val{tag: tString, s: m.show(args[0])})
 				continue
 			}
@@ -469,6 +471,8 @@ func (m *Machine) constVal(fn *compile.Func, i int) val {
 		return val{tag: tFloat, f: k.F}
 	case compile.ConstBool:
 		return val{tag: tBool, b: k.B}
+	case compile.ConstChar:
+		return val{tag: tChar, i: k.I}
 	default:
 		return val{tag: tString, s: k.S}
 	}
@@ -583,7 +587,7 @@ func (m *Machine) equal(a, b val) bool {
 		return true
 	case tBool:
 		return a.b == b.b
-	case tInt:
+	case tInt, tChar:
 		return a.i == b.i
 	case tFloat:
 		return a.f == b.f
@@ -626,6 +630,8 @@ func (m *Machine) show(v val) string {
 		return "false"
 	case tInt:
 		return fmt.Sprintf("%d", v.i)
+	case tChar:
+		return strconv.QuoteRune(rune(v.i))
 	case tFloat:
 		return fmt.Sprintf("%g", v.f)
 	case tString:
