@@ -309,6 +309,13 @@ func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
 				fr.push(val{tag: tInt, i: int64(runes[args[1].i])})
 				continue
 			}
+			if len(args) == 1 && args[0].tag != tObj && name == "length" {
+				if args[0].tag != tString {
+					return val{}, m.error("length of non-string")
+				}
+				fr.push(val{tag: tInt, i: int64(len([]rune(args[0].s)))})
+				continue
+			}
 			if len(args) == 0 || args[0].tag != tObj {
 				return val{}, m.error("virtual call " + name + " without a receiver")
 			}
