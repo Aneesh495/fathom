@@ -298,6 +298,17 @@ func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
 				name = fn.Consts[in.A].S
 			}
 			args := fr.popN(in.B)
+			if len(args) == 2 && args[0].tag == tString && name == "charAt" {
+				if args[1].tag != tInt {
+					return val{}, m.error("charAt index is not an integer")
+				}
+				runes := []rune(args[0].s)
+				if args[1].i < 0 || args[1].i >= int64(len(runes)) {
+					return val{}, m.error("charAt index out of bounds")
+				}
+				fr.push(val{tag: tInt, i: int64(runes[args[1].i])})
+				continue
+			}
 			if len(args) == 1 && (args[0].tag == tBool || args[0].tag == tInt || args[0].tag == tFloat || args[0].tag == tString) && name == "toString" {
 				fr.push(val{tag: tString, s: m.show(args[0])})
 				continue
