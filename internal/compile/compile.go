@@ -1014,6 +1014,24 @@ func (c *compiler) assign(e *ast.AssignExpr) {
 			return
 		}
 	}
+	if sel, ok := e.LHS.(*ast.SelectExpr); ok {
+		if sym := c.info.Syms[sel]; sym != nil && sym.Kind == types.SymTerm {
+			if idx, ok := c.field[sym]; ok {
+				// Same order as the reference walker: right-hand side, then receiver.
+				tmp := c.bind(nil)
+				c.u16(bc.OpStore, tmp)
+				c.pop(1)
+				c.expr(sel.X)
+				c.u16(bc.OpLoad, tmp)
+				c.push(1)
+				c.u16(bc.OpPutField, idx)
+				c.pop(2)
+				c.emit(bc.OpUnit)
+				c.push(1)
+				return
+			}
+		}
+	}
 	c.emit(bc.OpPop)
 	c.pop(1)
 	c.emit(bc.OpUnit)
