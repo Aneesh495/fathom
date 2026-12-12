@@ -390,7 +390,9 @@ func (c *compiler) literal(e *ast.LiteralExpr) {
 			r = ch
 			break
 		}
-		c.constInt(int64(r))
+		idx := c.addConst(Const{Tag: ConstChar, I: int64(r)})
+		c.u16(bc.OpConst, idx)
+		c.push(1)
 	case ast.LitUnit:
 		c.emit(bc.OpUnit)
 		c.push(1)

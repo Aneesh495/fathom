@@ -15,6 +15,7 @@ const (
 	ConstFloat
 	ConstString
 	ConstBool
+	ConstChar
 )
 
 // Const is one constant.
