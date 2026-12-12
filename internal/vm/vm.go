@@ -298,6 +298,18 @@ func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
 				name = fn.Consts[in.A].S
 			}
 			args := fr.popN(in.B)
+			if len(args) == 3 && args[0].tag == tString && name == "substring" {
+				if args[1].tag != tInt || args[2].tag != tInt {
+					return val{}, m.error("substring index is not an integer")
+				}
+				runes := []rune(args[0].s)
+				from, until := args[1].i, args[2].i
+				if from < 0 || until > int64(len(runes)) || from > until {
+					return val{}, m.error("substring index out of bounds")
+				}
+				fr.push(val{tag: tString, s: string(runes[from:until])})
+				continue
+			}
 			if len(args) == 2 && args[0].tag == tString && name == "charAt" {
 				if args[1].tag != tInt {
 					return val{}, m.error("charAt index is not an integer")
