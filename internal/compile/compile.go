@@ -462,10 +462,19 @@ func (c *compiler) loadSym(sym *types.Symbol) {
 		return
 	}
 	if sym.Kind == types.SymMethod {
+		if nullary(sym) && sym.Owner != nil && sym.Owner.IsClassLike() && !sym.Has(types.FlagExtension) && c.thisSym() != nil {
+			c.callKnown(sym, c.thisExpr(), nil, nil)
+			return
+		}
 		c.trap("method " + sym.Name + " used as a value")
 		return
 	}
 	c.trap("no location for " + sym.Name)
+}
+
+// thisExpr names the current receiver for an unqualified method call.
+func (c *compiler) thisExpr() ast.Expr {
+	return &ast.ThisExpr{}
 }
 
 func (c *compiler) thisSym() *types.Symbol {
@@ -783,6 +792,11 @@ func (c *compiler) apply(e *ast.ApplyExpr) {
 	if id, ok := e.Fun.(*ast.Ident); ok {
 		sym := c.info.Syms[id]
 		if sym != nil && sym.Kind == types.SymMethod {
+			// An unqualified call of a sibling method runs on this receiver.
+			if sym.Owner != nil && sym.Owner.IsClassLike() && !sym.Has(types.FlagExtension) {
+				c.callKnown(sym, c.thisExpr(), e.Args, c.info.Evidence[e])
+				return
+			}
 			c.callKnown(sym, nil, e.Args, c.info.Evidence[e])
 			return
 		}

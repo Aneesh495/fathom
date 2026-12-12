@@ -299,6 +299,9 @@ func (m *Machine) ident(e *ast.Ident) Value {
 	case types.SymObject:
 		return m.singleton(sym)
 	case types.SymMethod:
+		if nullaryMethod(sym) && sym.Owner != nil && sym.Owner.IsClassLike() && m.this.Obj != nil {
+			return m.callSym(sym, m.this, nil, nil)
+		}
 		return Value{Tag: VFun, Fun: &Fun{Sym: sym, Env: m.env}}
 	case types.SymTerm:
 		if sym.Has(types.FlagGiven) {
@@ -518,6 +521,15 @@ func (m *Machine) apply(e *ast.ApplyExpr) Value {
 				return m.retVal
 			}
 			return m.construct(sym, args)
+		}
+	}
+	if id, ok := e.Fun.(*ast.Ident); ok {
+		if sym := m.info.Syms[id]; sym != nil && sym.Kind == types.SymMethod && sym.Owner != nil && sym.Owner.IsClassLike() && m.this.Obj != nil {
+			args := m.args(e.Args)
+			if m.err != nil || m.ret {
+				return m.retVal
+			}
+			return m.callSym(sym, m.this, args, m.info.Evidence[e])
 		}
 	}
 	fun := m.expr(e.Fun)
