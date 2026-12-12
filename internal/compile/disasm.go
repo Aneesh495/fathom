@@ -2,6 +2,7 @@ package compile
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/Aneesh495/fathom/internal/bc"
@@ -40,6 +41,8 @@ func constString(k Const) string {
 		return fmt.Sprintf("%g", k.F)
 	case ConstBool:
 		return fmt.Sprintf("%v", k.B)
+	case ConstChar:
+		return strconv.QuoteRune(rune(k.I))
 	default:
 		return fmt.Sprintf("%q", k.S)
 	}
