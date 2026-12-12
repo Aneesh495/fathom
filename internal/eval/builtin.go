@@ -90,6 +90,16 @@ func (m *Machine) builtin(op types.Builtin, recv Value, args []Value) Value {
 		return unit()
 	case types.BuiltinNone:
 		return recv
+	case types.BuiltinSubstring:
+		if recv.Tag != VString {
+			return m.fail("substring of non-string")
+		}
+		runes := []rune(recv.S)
+		from, until := arg(0).I, arg(1).I
+		if from < 0 || until > int64(len(runes)) || from > until {
+			return m.fail("substring index out of bounds")
+		}
+		return str(string(runes[from:until]))
 	default:
 		return m.fail("unimplemented primitive")
 	}
