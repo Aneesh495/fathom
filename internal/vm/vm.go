@@ -298,6 +298,10 @@ func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
 				name = fn.Consts[in.A].S
 			}
 			args := fr.popN(in.B)
+			if len(args) == 1 && (args[0].tag == tBool || args[0].tag == tInt || args[0].tag == tFloat || args[0].tag == tString) && name == "toString" {
+				fr.push(val{tag: tString, s: m.show(args[0])})
+				continue
+			}
 			if len(args) == 1 && args[0].tag != tObj && name == "length" {
 				if args[0].tag != tString {
 					return val{}, m.error("length of non-string")
