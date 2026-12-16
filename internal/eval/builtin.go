@@ -62,14 +62,8 @@ func (m *Machine) builtin(op types.Builtin, recv Value, args []Value) Value {
 		return truth(equal(recv, arg(0)))
 	case types.BuiltinNe:
 		return truth(!equal(recv, arg(0)))
-	case types.BuiltinLt:
-		return truth(cmp(recv, arg(0)) < 0)
-	case types.BuiltinLe:
-		return truth(cmp(recv, arg(0)) <= 0)
-	case types.BuiltinGt:
-		return truth(cmp(recv, arg(0)) > 0)
-	case types.BuiltinGe:
-		return truth(cmp(recv, arg(0)) >= 0)
+	case types.BuiltinLt, types.BuiltinLe, types.BuiltinGt, types.BuiltinGe:
+		return truth(ordered(op, recv, arg(0)))
 	case types.BuiltinNot:
 		return truth(!recv.Truth())
 	case types.BuiltinBitAnd:
@@ -174,24 +168,22 @@ func equal(a, b Value) bool {
 	}
 }
 
-func cmp(a, b Value) int {
+func ordered(op types.Builtin, a, b Value) bool {
 	if a.Tag == VFloat || b.Tag == VFloat {
-		af, bf := asFloat(a), asFloat(b)
-		switch {
-		case af < bf:
-			return -1
-		case af > bf:
-			return 1
-		default:
-			return 0
-		}
+		return compareOrdered(op, asFloat(a), asFloat(b))
 	}
-	switch {
-	case a.I < b.I:
-		return -1
-	case a.I > b.I:
-		return 1
+	return compareOrdered(op, a.I, b.I)
+}
+
+func compareOrdered[T int64 | float64](op types.Builtin, a, b T) bool {
+	switch op {
+	case types.BuiltinLt:
+		return a < b
+	case types.BuiltinLe:
+		return a <= b
+	case types.BuiltinGt:
+		return a > b
 	default:
-		return 0
+		return a >= b
 	}
 }
