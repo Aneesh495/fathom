@@ -50,3 +50,31 @@ func TestDisassembleDoesNotExecuteMain(t *testing.T) {
 		t.Fatalf("execution should still report division by zero: %v", err)
 	}
 }
+
+func TestDoubleRemainderAgreesAcrossEngines(t *testing.T) {
+	for _, tt := range []struct{ expr, want, err string }{
+		{"5.5 % 2.0", "1.5\n", ""},
+		{"-5.5 % 2.0", "-1.5\n", ""},
+		{"5.5 % -2.0", "1.5\n", ""},
+		{"5.5 % 0.0", "", "division by zero"},
+	} {
+		t.Run(tt.expr, func(t *testing.T) {
+			source := filepath.Join(t.TempDir(), "remainder.scala")
+			if err := os.WriteFile(source, []byte("def main(): Double = "+tt.expr+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			for _, mode := range []string{"run", "eval"} {
+				t.Run(mode, func(t *testing.T) {
+					var stdout bytes.Buffer
+					err := run([]string{mode, source}, &stdout, io.Discard)
+					if tt.err == "" && err != nil || tt.err != "" && (err == nil || !strings.Contains(err.Error(), tt.err)) {
+						t.Errorf("err = %v, want %q", err, tt.err)
+					}
+					if stdout.String() != tt.want {
+						t.Errorf("stdout = %q, want %q", stdout.String(), tt.want)
+					}
+				})
+			}
+		})
+	}
+}
