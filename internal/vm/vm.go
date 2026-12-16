@@ -7,6 +7,7 @@ package vm
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -515,6 +516,11 @@ func arith(op bc.Op, a, b val) (val, error) {
 				return val{}, fmt.Errorf("division by zero")
 			}
 			return val{tag: tFloat, f: af / bf}, nil
+		case bc.OpMod:
+			if bf == 0 {
+				return val{}, fmt.Errorf("division by zero")
+			}
+			return val{tag: tFloat, f: math.Mod(af, bf)}, nil
 		default:
 			return val{}, fmt.Errorf("bad float op")
 		}

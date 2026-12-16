@@ -1,6 +1,10 @@
 package eval
 
-import "github.com/Aneesh495/fathom/internal/types"
+import (
+	"math"
+
+	"github.com/Aneesh495/fathom/internal/types"
+)
 
 func (m *Machine) builtin(op types.Builtin, recv Value, args []Value) Value {
 	arg := func(i int) Value {
@@ -38,6 +42,13 @@ func (m *Machine) builtin(op types.Builtin, recv Value, args []Value) Value {
 		}
 		return integer(recv.I / arg(0).I)
 	case types.BuiltinMod:
+		if recv.Tag == VFloat || arg(0).Tag == VFloat {
+			d := asFloat(arg(0))
+			if d == 0 {
+				return m.fail("division by zero")
+			}
+			return Value{Tag: VFloat, F: math.Mod(asFloat(recv), d)}
+		}
 		if arg(0).I == 0 {
 			return m.fail("division by zero")
 		}
