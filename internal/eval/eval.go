@@ -5,6 +5,7 @@ import (
 
 	"github.com/Aneesh495/fathom/internal/ast"
 	"github.com/Aneesh495/fathom/internal/check"
+	"github.com/Aneesh495/fathom/internal/token"
 	"github.com/Aneesh495/fathom/internal/types"
 )
 
@@ -234,7 +235,7 @@ func (m *Machine) literal(e *ast.LiteralExpr) Value {
 		}
 		return integer(n)
 	case ast.LitFloat:
-		f, err := strconv.ParseFloat(strip(e.Text), 64)
+		f, err := token.ParseFloat(e.Text)
 		if err != nil {
 			return m.fail("bad float")
 		}

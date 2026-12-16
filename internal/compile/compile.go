@@ -6,6 +6,7 @@ import (
 	"github.com/Aneesh495/fathom/internal/ast"
 	"github.com/Aneesh495/fathom/internal/bc"
 	"github.com/Aneesh495/fathom/internal/check"
+	"github.com/Aneesh495/fathom/internal/token"
 	"github.com/Aneesh495/fathom/internal/types"
 )
 
@@ -378,7 +379,11 @@ func (c *compiler) literal(e *ast.LiteralExpr) {
 		n, _ := parseInt(e.Text)
 		c.constInt(n)
 	case ast.LitFloat:
-		f, _ := parseFloat(e.Text)
+		f, err := token.ParseFloat(e.Text)
+		if err != nil {
+			c.trap("bad float")
+			return
+		}
 		c.constFloat(f)
 	case ast.LitBool:
 		c.constBool(e.Text == "true")
@@ -1221,27 +1226,6 @@ func atoi(s string, base int) (int64, error) {
 			return 0, fmt.Errorf("bad int")
 		}
 		n = n*int64(base) + d
-	}
-	return n, nil
-}
-
-func parseFloat(text string) (float64, error) {
-	s := strip(text)
-	// A tiny decimal parser is enough for literals the checker already accepted.
-	var n float64
-	i := 0
-	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-		n = n*10 + float64(s[i]-'0')
-		i++
-	}
-	if i < len(s) && s[i] == '.' {
-		i++
-		div := 10.0
-		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-			n += float64(s[i]-'0') / div
-			div *= 10
-			i++
-		}
 	}
 	return n, nil
 }

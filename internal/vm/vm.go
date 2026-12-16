@@ -555,32 +555,22 @@ func asFloat(v val) float64 {
 }
 
 func cmpOp(op bc.Op, a, b val) bool {
-	var c int
 	if a.tag == tFloat || b.tag == tFloat {
-		af, bf := asFloat(a), asFloat(b)
-		switch {
-		case af < bf:
-			c = -1
-		case af > bf:
-			c = 1
-		}
-	} else {
-		switch {
-		case a.i < b.i:
-			c = -1
-		case a.i > b.i:
-			c = 1
-		}
+		return compareOrdered(op, asFloat(a), asFloat(b))
 	}
+	return compareOrdered(op, a.i, b.i)
+}
+
+func compareOrdered[T int64 | float64](op bc.Op, a, b T) bool {
 	switch op {
 	case bc.OpLt:
-		return c < 0
+		return a < b
 	case bc.OpLe:
-		return c <= 0
+		return a <= b
 	case bc.OpGt:
-		return c > 0
+		return a > b
 	default:
-		return c >= 0
+		return a >= b
 	}
 }
 

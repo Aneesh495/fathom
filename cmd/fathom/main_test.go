@@ -78,3 +78,67 @@ func TestDoubleRemainderAgreesAcrossEngines(t *testing.T) {
 		})
 	}
 }
+
+func TestFloatingPointOrderingWithNaN(t *testing.T) {
+	// Overflow finite Double operands to +Inf, then subtract equal infinities.
+	// This produces a NaN using only syntax and operations already supported.
+	const nan = "((1.0e200 * 1.0e200) - (1.0e200 * 1.0e200))"
+	cases := []struct{ expr, want string }{
+		{nan + " <= 3.0", "false\n"},
+		{"3.0 >= " + nan, "false\n"},
+		{nan + " <= " + nan, "false\n"},
+		{nan + " >= " + nan, "false\n"},
+		{nan + " < 3.0", "false\n"},
+		{"3.0 > " + nan, "false\n"},
+		{"3.0 <= 3.0", "true\n"},
+		{"3.0 >= 2.0", "true\n"},
+		{"2 <= 2", "true\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.expr, func(t *testing.T) {
+			source := filepath.Join(t.TempDir(), "comparison.scala")
+			if err := os.WriteFile(source, []byte("def main(): Boolean = "+tc.expr+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			for _, mode := range []string{"run", "eval"} {
+				var stdout bytes.Buffer
+				if err := run([]string{mode, source}, &stdout, io.Discard); err != nil {
+					t.Fatalf("%s: %v", mode, err)
+				}
+				if stdout.String() != tc.want {
+					t.Errorf("%s output = %q, want %q", mode, stdout.String(), tc.want)
+				}
+			}
+		})
+	}
+}
+
+func TestScientificDoubleLiteralAgreesAcrossEngines(t *testing.T) {
+	for _, tc := range []struct{ expr, want string }{
+		{"1.25e3", "1250\n"},
+		{"2.5e-2", "0.025\n"},
+		{"1_2.5e+1", "125\n"},
+		{"1.0e400", ""},
+	} {
+		t.Run(tc.expr, func(t *testing.T) {
+			source := filepath.Join(t.TempDir(), "number.scala")
+			if err := os.WriteFile(source, []byte("def main(): Double = "+tc.expr+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			for _, mode := range []string{"run", "eval"} {
+				var stdout bytes.Buffer
+				err := run([]string{mode, source}, &stdout, io.Discard)
+				if tc.want == "" {
+					if err == nil || !strings.Contains(err.Error(), "bad float") {
+						t.Errorf("%s error = %v, want out-of-range float error", mode, err)
+					}
+				} else if err != nil {
+					t.Errorf("%s: %v", mode, err)
+				}
+				if stdout.String() != tc.want {
+					t.Errorf("%s stdout = %q, want %q", mode, stdout.String(), tc.want)
+				}
+			}
+		})
+	}
+}
