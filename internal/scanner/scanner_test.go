@@ -264,3 +264,24 @@ func TestBareCarriageReturnEndsLineCommentAndAdvancesSpan(t *testing.T) {
 		t.Fatalf("first line: %q", got)
 	}
 }
+
+func TestPhysicalLineEndingsTerminateSingleLineLiterals(t *testing.T) {
+	for _, lineEnd := range []string{"\n", "\r\n", "\r"} {
+		for _, literal := range []string{
+			"\"before" + lineEnd + "after\"",
+			"s\"before" + lineEnd + "after\"",
+			"raw\"before" + lineEnd + "after\"",
+			"`before" + lineEnd + "after`",
+			"'" + lineEnd + "'",
+		} {
+			if _, _, errors := dump(literal); errors == 0 {
+				t.Errorf("expected a diagnostic for %q", literal)
+			}
+		}
+	}
+	for _, literal := range []string{"\"\\r\"", "'\\r'", "\"\"\"a\rb\"\"\"", "s\"\"\"a\rb\"\"\""} {
+		if _, _, errors := dump(literal); errors != 0 {
+			t.Errorf("unexpected diagnostic for %q", literal)
+		}
+	}
+}

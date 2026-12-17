@@ -89,7 +89,7 @@ const (
 func (s *Scanner) readChunk(raw bool, triple bool) (string, chunkHow) {
 	var b strings.Builder
 	for s.ch != -1 {
-		if !triple && s.ch == '\n' {
+		if !triple && isLineBreak(s.ch) {
 			s.error(s.span(s.off, s.off+1), "unterminated string interpolation")
 			return b.String(), chunkError
 		}

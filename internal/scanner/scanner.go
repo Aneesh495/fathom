@@ -249,7 +249,7 @@ func (s *Scanner) scanComment() {
 	if s.ch == '/' && s.peek() == '/' {
 		s.next()
 		s.next()
-		for s.ch != -1 && s.ch != '\n' && s.ch != '\r' {
+		for s.ch != -1 && !isLineBreak(s.ch) {
 			s.next()
 		}
 		return
@@ -301,7 +301,7 @@ func (s *Scanner) lexIdent(start int, nl bool) token.Token {
 func (s *Scanner) lexBacktick(start int, nl bool) token.Token {
 	s.next() // opening `
 	var b strings.Builder
-	for s.ch != -1 && s.ch != '`' && s.ch != '\n' {
+	for s.ch != -1 && s.ch != '`' && !isLineBreak(s.ch) {
 		b.WriteRune(s.ch)
 		s.next()
 	}
@@ -407,7 +407,7 @@ func (s *Scanner) lexOp(start int, nl bool) token.Token {
 
 func (s *Scanner) lexChar(start int, nl bool) token.Token {
 	s.next() // '
-	if s.ch == -1 || s.ch == '\n' {
+	if s.ch == -1 || isLineBreak(s.ch) {
 		sp := s.span(start, s.off)
 		s.error(sp, "unterminated character literal")
 		return token.Token{Kind: token.Char, Span: sp, Newline: nl}
@@ -419,7 +419,7 @@ func (s *Scanner) lexChar(start int, nl bool) token.Token {
 	}
 	if s.ch != '\'' {
 		// Consume until quote or end so one bad literal is one error.
-		for s.ch != -1 && s.ch != '\'' && s.ch != '\n' {
+		for s.ch != -1 && s.ch != '\'' && !isLineBreak(s.ch) {
 			s.next()
 		}
 		sp := s.span(start, s.off)
@@ -440,7 +440,7 @@ func (s *Scanner) lexPlainString(start int, nl bool) token.Token {
 	}
 	s.next() // opening "
 	var b strings.Builder
-	for s.ch != -1 && s.ch != '"' && s.ch != '\n' {
+	for s.ch != -1 && s.ch != '"' && !isLineBreak(s.ch) {
 		if s.ch == '\\' {
 			s.next()
 			r, ok := s.readEscape(true)
@@ -599,6 +599,8 @@ func (s *Scanner) readUnicode() (rune, bool) {
 	}
 	return v, true
 }
+
+func isLineBreak(r rune) bool { return r == '\r' || r == '\n' }
 
 func isDigit(r rune) bool { return r >= '0' && r <= '9' }
 
