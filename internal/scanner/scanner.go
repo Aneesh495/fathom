@@ -378,6 +378,9 @@ func (s *Scanner) scanDigits() {
 
 func (s *Scanner) lexOp(start int, nl bool) token.Token {
 	for isOpChar(s.ch) {
+		if s.ch == '/' && (s.peek() == '/' || s.peek() == '*') {
+			break // Leave the comment for the next call to skip.
+		}
 		s.next()
 	}
 	lit := s.src[start:s.off]

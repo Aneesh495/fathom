@@ -142,3 +142,25 @@ func TestScientificDoubleLiteralAgreesAcrossEngines(t *testing.T) {
 		})
 	}
 }
+
+func TestOperatorStopsAtAdjacentComment(t *testing.T) {
+	for _, tc := range []struct{ name, expr, want string }{
+		{"block", "8 +/* explanation */ 4", "12\n"},
+		{"line", "(8 +// explanation\n4)", "12\n"},
+		{"division", "8 / /* explanation */ 4", "2\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := filepath.Join(t.TempDir(), "comment.scala")
+			if err := os.WriteFile(source, []byte("def main(): Int = "+tc.expr+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			for _, mode := range []string{"run", "eval"} {
+				var stdout bytes.Buffer
+				var stderr bytes.Buffer
+				if err := run([]string{mode, source}, &stdout, &stderr); err != nil || stdout.String() != tc.want {
+					t.Fatalf("%s: stdout=%q stderr=%q err=%v; want %q", mode, stdout.String(), stderr.String(), err, tc.want)
+				}
+			}
+		})
+	}
+}
