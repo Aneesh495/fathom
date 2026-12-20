@@ -285,3 +285,22 @@ func TestPhysicalLineEndingsTerminateSingleLineLiterals(t *testing.T) {
 		}
 	}
 }
+
+func TestDecimalSeparatorsStayWithinDigitRuns(t *testing.T) {
+	for _, literal := range []string{"1_.5", "1_e2", "1.5_e-2"} {
+		t.Run(literal, func(t *testing.T) {
+			_, first, errors := dump(literal)
+			if first == nil || first.Kind != token.Float || first.Lit != literal || errors != 1 {
+				t.Fatalf("literal %q: token %+v, diagnostics %d; want one diagnostic for the complete literal", literal, first, errors)
+			}
+		})
+	}
+	for _, literal := range []string{"1_000.5", "1.5_0e-2", "1e1_0"} {
+		t.Run(literal, func(t *testing.T) {
+			got, _, errors := dump(literal)
+			if got != "floating point number:"+literal || errors != 0 {
+				t.Fatalf("literal %q: tokens %q, diagnostics %d", literal, got, errors)
+			}
+		})
+	}
+}
