@@ -345,12 +345,16 @@ func (s *Scanner) lexNumber(start int, nl bool) token.Token {
 
 	kind := token.Int
 	s.scanDigits()
+	// Separators belong within a digit run, not before a dot or exponent.
+	badBoundary := false
 	if s.ch == '.' && isDigit(s.peek()) {
+		badBoundary = s.src[s.off-1] == '_'
 		kind = token.Float
 		s.next()
 		s.scanDigits()
 	}
 	if s.ch == 'e' || s.ch == 'E' {
+		badBoundary = badBoundary || s.src[s.off-1] == '_'
 		kind = token.Float
 		s.next()
 		if s.ch == '+' || s.ch == '-' {
@@ -364,7 +368,7 @@ func (s *Scanner) lexNumber(start int, nl bool) token.Token {
 	}
 	lit := s.src[start:s.off]
 	sp := s.span(start, s.off)
-	if strings.HasSuffix(lit, "_") || strings.Contains(lit, "__") {
+	if badBoundary || strings.HasSuffix(lit, "_") || strings.Contains(lit, "__") {
 		s.error(sp, "malformed numeric literal")
 	}
 	return token.Token{Kind: kind, Lit: lit, Span: sp, Newline: nl}
