@@ -376,7 +376,11 @@ func (c *compiler) expr(e ast.Expr) {
 func (c *compiler) literal(e *ast.LiteralExpr) {
 	switch e.Kind {
 	case ast.LitInt:
-		n, _ := parseInt(e.Text)
+		n, err := token.ParseInt(e.Text)
+		if err != nil {
+			c.trap("bad integer")
+			return
+		}
 		c.constInt(n)
 	case ast.LitFloat:
 		f, err := token.ParseFloat(e.Text)
@@ -1196,46 +1200,4 @@ func (c *compiler) trap(msg string) {
 	idx := c.addConst(Const{Tag: ConstString, S: msg})
 	c.u16(bc.OpTrap, idx)
 	c.push(1)
-}
-
-func parseInt(text string) (int64, error) {
-	s := strip(text)
-	base := 10
-	if len(s) > 2 && (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
-		return atoi(s[2:], 16)
-	}
-	if len(s) > 2 && (s[0] == '0' && (s[1] == 'b' || s[1] == 'B')) {
-		return atoi(s[2:], 2)
-	}
-	return atoi(s, base)
-}
-
-func atoi(s string, base int) (int64, error) {
-	var n int64
-	for _, r := range s {
-		d := int64(-1)
-		switch {
-		case r >= '0' && r <= '9':
-			d = int64(r - '0')
-		case r >= 'a' && r <= 'f':
-			d = int64(r-'a') + 10
-		case r >= 'A' && r <= 'F':
-			d = int64(r-'A') + 10
-		}
-		if d < 0 || d >= int64(base) {
-			return 0, fmt.Errorf("bad int")
-		}
-		n = n*int64(base) + d
-	}
-	return n, nil
-}
-
-func strip(s string) string {
-	b := make([]byte, 0, len(s))
-	for i := 0; i < len(s); i++ {
-		if s[i] != '_' {
-			b = append(b, s[i])
-		}
-	}
-	return string(b)
 }
