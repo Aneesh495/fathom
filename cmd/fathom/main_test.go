@@ -164,3 +164,34 @@ func TestOperatorStopsAtAdjacentComment(t *testing.T) {
 		})
 	}
 }
+
+func TestIntegerLiteralSemanticsAgreeAcrossEngines(t *testing.T) {
+	for _, tt := range []struct{ literal, want string }{
+		{"010", "10\n"},
+		{"0x2a", "42\n"},
+		{"0b101", "5\n"},
+		{"9_223_372_036_854_775_807", "9223372036854775807\n"},
+		{"9223372036854775808", ""},
+	} {
+		t.Run(tt.literal, func(t *testing.T) {
+			source := filepath.Join(t.TempDir(), "integer.scala")
+			if err := os.WriteFile(source, []byte("def main(): Int = "+tt.literal+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			for _, mode := range []string{"run", "eval"} {
+				var out bytes.Buffer
+				err := run([]string{mode, source}, &out, io.Discard)
+				if tt.want == "" {
+					if err == nil || !strings.Contains(err.Error(), "bad integer") {
+						t.Errorf("%s error = %v, want bad integer", mode, err)
+					}
+				} else if err != nil {
+					t.Errorf("%s: %v", mode, err)
+				}
+				if out.String() != tt.want {
+					t.Errorf("%s output = %q, want %q", mode, out.String(), tt.want)
+				}
+			}
+		})
+	}
+}

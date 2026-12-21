@@ -1,8 +1,6 @@
 package eval
 
 import (
-	"strconv"
-
 	"github.com/Aneesh495/fathom/internal/ast"
 	"github.com/Aneesh495/fathom/internal/check"
 	"github.com/Aneesh495/fathom/internal/token"
@@ -224,14 +222,9 @@ func (m *Machine) expr(e ast.Expr) Value {
 func (m *Machine) literal(e *ast.LiteralExpr) Value {
 	switch e.Kind {
 	case ast.LitInt:
-		n, err := strconv.ParseInt(strip(e.Text), 0, 64)
+		n, err := token.ParseInt(e.Text)
 		if err != nil {
-			// Hex and binary prefixes are accepted by ParseInt with base 0
-			// only for 0x. 0b needs an explicit base.
-			n, err = parseInt(e.Text)
-			if err != nil {
-				return m.fail("bad integer")
-			}
+			return m.fail("bad integer")
 		}
 		return integer(n)
 	case ast.LitFloat:
@@ -258,29 +251,6 @@ func (m *Machine) literal(e *ast.LiteralExpr) Value {
 	default:
 		return m.fail("bad literal")
 	}
-}
-
-func parseInt(text string) (int64, error) {
-	s := strip(text)
-	base := 10
-	if len(s) > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X') {
-		base = 16
-		s = s[2:]
-	} else if len(s) > 2 && s[0] == '0' && (s[1] == 'b' || s[1] == 'B') {
-		base = 2
-		s = s[2:]
-	}
-	return strconv.ParseInt(s, base, 64)
-}
-
-func strip(s string) string {
-	out := make([]byte, 0, len(s))
-	for i := 0; i < len(s); i++ {
-		if s[i] != '_' {
-			out = append(out, s[i])
-		}
-	}
-	return string(out)
 }
 
 func (m *Machine) ident(e *ast.Ident) Value {
