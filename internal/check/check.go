@@ -9,6 +9,7 @@ import (
 	"github.com/Aneesh495/fathom/internal/ast"
 	"github.com/Aneesh495/fathom/internal/diag"
 	"github.com/Aneesh495/fathom/internal/span"
+	"github.com/Aneesh495/fathom/internal/token"
 	"github.com/Aneesh495/fathom/internal/types"
 )
 
@@ -418,8 +419,16 @@ func (ck *Checker) litType(lit *ast.LiteralExpr) *types.Type {
 	}
 	switch lit.Kind {
 	case ast.LitInt:
+		if _, err := token.ParseInt(lit.Text); err != nil {
+			ck.errorf(lit.Span(), "invalid integer literal %q: %v", lit.Text, err)
+			return ck.Ctx.Error
+		}
 		return ck.Ctx.IntType()
 	case ast.LitFloat:
+		if _, err := token.ParseFloat(lit.Text); err != nil {
+			ck.errorf(lit.Span(), "invalid floating-point literal %q: %v", lit.Text, err)
+			return ck.Ctx.Error
+		}
 		return ck.Ctx.DoubleType()
 	case ast.LitBool:
 		return ck.Ctx.BooleanType()
