@@ -143,3 +143,18 @@ func TestGiven(t *testing.T) {
 		t.Fatal(info.Ctx.Format(findDef(info, "use").Result))
 	}
 }
+
+func TestNumericLiteralRange(t *testing.T) {
+	for _, tc := range []struct{ src, message string }{
+		{"val x = 9223372036854775808\n", "invalid integer literal"},
+		{"val x = 0x8000_0000_0000_0000\n", "invalid integer literal"},
+		{"val x = 1.0e400\n", "invalid floating-point literal"},
+		{"def f(x: Int): Int = x match { case 9223372036854775808 => 1; case _ => 0 }\n", "invalid integer literal"},
+	} {
+		info := checkSrc(t, tc.src)
+		if !info.Diags.ByMessage(tc.message) {
+			t.Errorf("%q: expected %s, got %s", tc.src, tc.message, info.Diags.Render())
+		}
+	}
+	mustCheck(t, "val i = 9_223_372_036_854_775_807\nval h = 0x7FFF_FFFF_FFFF_FFFF\nval d = 1.0e308\nval n = -42\n")
+}

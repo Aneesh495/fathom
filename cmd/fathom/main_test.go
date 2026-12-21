@@ -125,17 +125,17 @@ func TestScientificDoubleLiteralAgreesAcrossEngines(t *testing.T) {
 			if err := os.WriteFile(source, []byte("def main(): Double = "+tc.expr+"\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			for _, mode := range []string{"run", "eval"} {
-				var stdout bytes.Buffer
-				err := run([]string{mode, source}, &stdout, io.Discard)
+			for _, mode := range []string{"run", "eval", "check"} {
+				var stdout, stderr bytes.Buffer
+				err := run([]string{mode, source}, &stdout, &stderr)
 				if tc.want == "" {
-					if err == nil || !strings.Contains(err.Error(), "bad float") {
-						t.Errorf("%s error = %v, want out-of-range float error", mode, err)
+					if err == nil || !strings.Contains(stderr.String(), "invalid floating-point literal") {
+						t.Errorf("%s error = %v stderr = %q, want out-of-range float diagnostic", mode, err, stderr.String())
 					}
 				} else if err != nil {
 					t.Errorf("%s: %v", mode, err)
 				}
-				if stdout.String() != tc.want {
+				if (mode != "check" || tc.want == "") && stdout.String() != tc.want {
 					t.Errorf("%s stdout = %q, want %q", mode, stdout.String(), tc.want)
 				}
 			}
@@ -178,17 +178,17 @@ func TestIntegerLiteralSemanticsAgreeAcrossEngines(t *testing.T) {
 			if err := os.WriteFile(source, []byte("def main(): Int = "+tt.literal+"\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			for _, mode := range []string{"run", "eval"} {
-				var out bytes.Buffer
-				err := run([]string{mode, source}, &out, io.Discard)
+			for _, mode := range []string{"run", "eval", "check"} {
+				var out, stderr bytes.Buffer
+				err := run([]string{mode, source}, &out, &stderr)
 				if tt.want == "" {
-					if err == nil || !strings.Contains(err.Error(), "bad integer") {
-						t.Errorf("%s error = %v, want bad integer", mode, err)
+					if err == nil || !strings.Contains(stderr.String(), "invalid integer literal") {
+						t.Errorf("%s error = %v stderr = %q, want out-of-range integer diagnostic", mode, err, stderr.String())
 					}
 				} else if err != nil {
 					t.Errorf("%s: %v", mode, err)
 				}
-				if out.String() != tt.want {
+				if (mode != "check" || tt.want == "") && out.String() != tt.want {
 					t.Errorf("%s output = %q, want %q", mode, out.String(), tt.want)
 				}
 			}
