@@ -17,6 +17,9 @@ func Decode(code []byte, pc int) (Inst, error) {
 		return Inst{}, fmt.Errorf("pc %d out of range", pc)
 	}
 	op := Op(code[pc])
+	if int(op) >= len(Catalog) {
+		return Inst{}, fmt.Errorf("undefined opcode %#x at %d", byte(op), pc)
+	}
 	info := Lookup(op)
 	in := Inst{Op: op, PC: pc, Next: pc + 1 + ImmSize(info.Imm)}
 	if in.Next > len(code) {
