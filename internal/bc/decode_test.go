@@ -23,3 +23,16 @@ func TestRoundTripJump(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDecodeRejectsUndefinedOpcodes(t *testing.T) {
+	for value := len(Catalog); value < 256; value++ {
+		code := []byte{byte(OpNop), byte(value), byte(OpHalt)}
+		if _, err := Decode(code, 1); err == nil {
+			t.Errorf("accepted undefined opcode %#x", value)
+		}
+		visited := 0
+		if err := Walk(code, func(Inst) { visited++ }); err == nil || visited != 1 {
+			t.Errorf("walk undefined opcode %#x: err=%v, visited=%d", value, err, visited)
+		}
+	}
+}
