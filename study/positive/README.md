@@ -35,3 +35,10 @@ recurrence to count satisfying valuations. It shares the work budget with
 normalization and does not enumerate the entire universe. Tests compare
 3,025 composed formulas against direct valuation enumeration and verify
 closed-form product families (3^k) plus the 2^64 full-universe case.
+
+The deterministic `FBC1` envelope binds both original formula DAGs and the
+claimed certificate. It uses explicit bounded little-endian fields, omits
+irrelevant node fields, and rejects truncated, trailing or noncanonical
+encoding. `Replay` decodes then independently verifies the mathematical
+claim, not merely the serialization. All 3,025 small proof envelopes
+round-trip byte-identically and replay against direct finite truth tables.
