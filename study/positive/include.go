@@ -27,13 +27,17 @@ func Include(left, right Formula, budget int) Decision {
 	if b.Status != Complete {
 		return Decision{Status: b.Status, Work: work}
 	}
-	for _, x := range a.Terms {
+	return compareTerms(a.Terms, b.Terms, budget, work)
+}
+
+func compareTerms(a, b []uint64, budget, work int) Decision {
+	for _, x := range a {
 		if work >= budget {
 			return Decision{Status: Unknown, Work: work}
 		}
 		work++
 		covered := false
-		for _, y := range b.Terms {
+		for _, y := range b {
 			if work >= budget {
 				return Decision{Status: Unknown, Work: work}
 			}
