@@ -22,3 +22,10 @@ left mask must contain at least one minimal right mask. Otherwise the
 first uncovered mask is itself a reproducible counterexample. The shared
 work budget includes both normalizations and all comparison steps. The
 independent direct valuation tests check 3,025 ordered inclusion goals.
+
+`Prove` produces both canonical forms and a complete inclusion claim.
+`Verify` independently evaluates all assignments and reconstructs minimal
+masks from one-bit reductions. It checks the exact ordered forms, inclusion
+verdict and first witness, without calling the normalizer or symbolic
+inclusion engine. Its finite limit is explicit: up to 12 atoms (4,096
+valuations), with caller-specified valuation budget. Unknown is not proof.
