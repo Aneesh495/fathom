@@ -29,3 +29,9 @@ masks from one-bit reductions. It checks the exact ordered forms, inclusion
 verdict and first witness, without calling the normalizer or symbolic
 inclusion engine. Its finite limit is explicit: up to 12 atoms (4,096
 valuations), with caller-specified valuation budget. Unknown is not proof.
+
+`Count` uses exact arbitrary-precision arithmetic and a memoized Shannon
+recurrence to count satisfying valuations. It shares the work budget with
+normalization and does not enumerate the entire universe. Tests compare
+3,025 composed formulas against direct valuation enumeration and verify
+closed-form product families (3^k) plus the 2^64 full-universe case.
