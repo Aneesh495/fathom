@@ -16,3 +16,10 @@ jobs:
         run: make verify
       - name: Finite positive formula study
         run: go test -count=1 -v ./study/positive
+      - name: Reproducible standalone positive study package
+        run: bash study/positive/verify-package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fathom-positive-study-source
+          path: build/positive-study-source.tar.gz
+          if-no-files-found: error
