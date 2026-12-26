@@ -17,7 +17,10 @@ type CountResult struct {
 // It counts abstract assignments, not programs. All arithmetic is exact,
 // including the 2^64 assignments of the full 64-atom universe.
 func (f Formula) Count(budget int) CountResult {
-	n := f.Normalize(budget)
+	return f.countNormalized(f.Normalize(budget), budget)
+}
+
+func (f Formula) countNormalized(n Result, budget int) CountResult {
 	if n.Status != Complete {
 		return CountResult{Status: n.Status, Work: n.Work}
 	}
@@ -107,4 +110,34 @@ func (f Formula) Count(budget int) CountResult {
 		return CountResult{Status: Unknown, Work: work}
 	}
 	return CountResult{Status: Complete, Value: v, Work: work}
+}
+
+// ProfileResult reports the exact size and measured symbolic work of a
+// finite formula analysis. Work counts algorithmic operations, not elapsed
+// time or a claimed speedup over direct enumeration.
+type ProfileResult struct {
+	Status        Status
+	Terms         int
+	NormalizeWork int
+	TotalWork     int
+	Satisfying    *big.Int
+	Universe      *big.Int
+}
+
+// Profile reuses the normalized antichain for counting, rather than doing
+// normalization twice. Unknown does not expose partial mathematical values.
+func (f Formula) Profile(budget int) ProfileResult {
+	n := f.Normalize(budget)
+	if n.Status != Complete {
+		return ProfileResult{Status: n.Status, TotalWork: n.Work}
+	}
+	r := f.countNormalized(n, budget)
+	if r.Status != Complete {
+		return ProfileResult{Status: r.Status, NormalizeWork: n.Work, TotalWork: r.Work}
+	}
+	return ProfileResult{
+		Status: Complete, Terms: len(n.Terms), NormalizeWork: n.Work,
+		TotalWork: r.Work, Satisfying: r.Value,
+		Universe: new(big.Int).Lsh(big.NewInt(1), uint(f.Atoms)),
+	}
 }

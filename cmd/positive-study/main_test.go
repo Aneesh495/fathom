@@ -73,3 +73,15 @@ func TestInvalidInputsDoNotProduceClaims(t *testing.T) {
 		}
 	}
 }
+
+func TestProfileCommandReportsExactWorkAndUniverse(t *testing.T) {
+	f := positive.Formula{Atoms: 2, Nodes: []positive.Node{{Kind: positive.Atom, Atom: 0}}}
+	raw, _ := json.Marshal(f)
+	code, output := invoke("PROFILE", "1000", string(raw))
+	if code != 0 || !strings.Contains(output, "\"terms\":1") || !strings.Contains(output, "\"count\":\"2\"") || !strings.Contains(output, "\"universe\":\"4\"") {
+		t.Fatal(code, output)
+	}
+	if code, output := invoke("PROFILE", "0", string(raw)); code != 3 || strings.Contains(output, "\"count\"") {
+		t.Fatal(code, output)
+	}
+}

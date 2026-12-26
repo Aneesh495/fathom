@@ -37,11 +37,15 @@ cmp "$archive" "$tmp/repacked.tar.gz"
     cmp proof.hex repeat.hex
     ./positive-study REPLAY 8 < proof.hex > verified.json
     ./positive-study COUNT 10000 < "$tmp/extracted/study/positive/fixtures/count.json" > count.json
+    ./positive-study PROFILE 10000 < "$tmp/extracted/study/positive/fixtures/count.json" > profile.json
     python3 - <<'PY'
 import json
 assert json.load(open("include.json"))["included"] is True
 assert json.load(open("verified.json")) == {"status":"complete","cases":8,"valid":True}
 assert json.load(open("count.json"))["count"] == "18446744073709551616"
+profile = json.load(open("profile.json"))
+assert profile["count"] == profile["universe"] == "18446744073709551616"
+assert profile["terms"] == 1 and profile["work"] > profile["normalize_work"]
 PY
     set +e
     ./positive-study PROVE 0 < "$tmp/extracted/study/positive/fixtures/inclusion.json" > incomplete.hex

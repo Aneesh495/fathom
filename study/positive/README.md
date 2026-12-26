@@ -63,3 +63,10 @@ all standalone native Go tests offline, builds a relocated executable and
 checks count, proof, replay and failure statuses. It then repacks the extracted
 source and compares bytes exactly. The archive includes mathematical study
 sources only, not Fathom compiler/runtime sources or executables.
+
+`PROFILE limit` accepts the same formula JSON as `COUNT` and reports the
+exact finite universe, satisfying count, minimal antichain size and measured
+normalization/total symbolic work. No elapsed-time or universal speedup claim.
+The product-family acceptance expands up to ten independent binary choices
+(1,024 minimal masks among 2^20 valuations, exactly 3^10 satisfying); a
+12-group product exceeds the explicit bounds and returns unknown.
