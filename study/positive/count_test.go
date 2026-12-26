@@ -62,3 +62,41 @@ func TestCountsBeyondMachineWordAndProductFamily(t *testing.T) {
 		}
 	}
 }
+
+
+func productFamily(groups int) Formula {
+	f := Formula{Atoms: groups * 2}
+	root := -1
+	for g := 0; g < groups; g++ {
+		i := len(f.Nodes)
+		f.Nodes = append(f.Nodes, Node{Kind: Atom, Atom: 2 * g}, Node{Kind: Atom, Atom: 2*g + 1}, Node{Kind: Or, Left: i, Right: i + 1})
+		if root < 0 {
+			root = i + 2
+		} else {
+			f.Nodes = append(f.Nodes, Node{Kind: And, Left: root, Right: i + 2})
+			root = i + 3
+		}
+	}
+	return f
+}
+
+func TestProfileScalingAndExplicitCutoff(t *testing.T) {
+	for groups := 1; groups <= 10; groups++ {
+		f := productFamily(groups)
+		r := f.Profile(10000000)
+		want := new(big.Int).Exp(big.NewInt(3), big.NewInt(int64(groups)), nil)
+		if r.Status != Complete || r.Terms != 1<<groups || r.Satisfying.Cmp(want) != 0 ||
+			r.Universe.Cmp(new(big.Int).Lsh(big.NewInt(1), uint(groups*2))) != 0 ||
+			r.NormalizeWork >= r.TotalWork {
+			t.Fatalf("group %d profile %+v", groups, r)
+		}
+		if cut := f.Profile(r.TotalWork - 1); cut.Status != Unknown || cut.Satisfying != nil || cut.Universe != nil {
+			t.Fatal("partial profile escaped")
+		}
+		t.Logf("groups=%d terms=%d universe=%s satisfying=%s normalize_work=%d total_work=%d",
+			groups, r.Terms, r.Universe, r.Satisfying, r.NormalizeWork, r.TotalWork)
+	}
+	if r := productFamily(12).Profile(10000000); r.Status != Unknown || r.Satisfying != nil {
+		t.Fatal("oversized antichain returned a completed claim")
+	}
+}

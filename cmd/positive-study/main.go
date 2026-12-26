@@ -47,7 +47,7 @@ func statusCode(s positive.Status) int {
 
 func run(args []string, in io.Reader, out, errout io.Writer) int {
 	if len(args) != 2 {
-		fmt.Fprintln(errout, "usage: positive-study COUNT|INCLUDE|PROVE|REPLAY work-limit")
+		fmt.Fprintln(errout, "usage: positive-study COUNT|PROFILE|INCLUDE|PROVE|REPLAY work-limit")
 		return 2
 	}
 	limit, err := strconv.Atoi(args[1])
@@ -67,10 +67,20 @@ func run(args []string, in io.Reader, out, errout io.Writer) int {
 		return code
 	}
 	switch args[0] {
-	case "COUNT":
+	case "COUNT", "PROFILE":
 		var formula positive.Formula
 		if !parseJSON(data, &formula) {
 			return 2
+		}
+		if args[0] == "PROFILE" {
+			r := formula.Profile(limit)
+			result := map[string]any{"status": r.Status, "work": r.TotalWork, "normalize_work": r.NormalizeWork}
+			if r.Status == positive.Complete {
+				result["terms"] = r.Terms
+				result["count"] = r.Satisfying.String()
+				result["universe"] = r.Universe.String()
+			}
+			return write(result, statusCode(r.Status))
 		}
 		r := formula.Count(limit)
 		result := map[string]any{"status": r.Status, "work": r.Work}
