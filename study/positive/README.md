@@ -42,3 +42,15 @@ irrelevant node fields, and rejects truncated, trailing or noncanonical
 encoding. `Replay` decodes then independently verifies the mathematical
 claim, not merely the serialization. All 3,025 small proof envelopes
 round-trip byte-identically and replay against direct finite truth tables.
+
+## Offline command
+
+Build `go build -o positive-study ./cmd/positive-study` from the repository.
+The command consumes standard input and never runs a compiler or program.
+`COUNT limit` reads a formula JSON object; `INCLUDE limit` and `PROVE limit`
+read an object with `left` and `right` formulas. Formula fields are `atoms`
+and `nodes`, with node `kind` 0=false, 1=true, 2=atom (with `atom`),
+3=and or 4=or (with `left` and `right` indices). `PROVE` outputs one FBC1
+hex envelope; `REPLAY limit` reads this hex and independently validates it.
+Status 0 is complete, 1 is a structurally valid but false replay claim,
+2 invalid input and 3 unknown. Unknown proofs produce no envelope.
