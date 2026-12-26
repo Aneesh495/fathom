@@ -54,3 +54,12 @@ and `nodes`, with node `kind` 0=false, 1=true, 2=atom (with `atom`),
 hex envelope; `REPLAY limit` reads this hex and independently validates it.
 Status 0 is complete, 1 is a structurally valid but false replay claim,
 2 invalid input and 3 unknown. Unknown proofs produce no envelope.
+
+## Reproducible source archive
+
+`bash study/positive/verify-package.sh` builds a deterministic source archive
+with an explicit 19-file manifest, extracts it outside the repository, reruns
+all standalone native Go tests offline, builds a relocated executable and
+checks count, proof, replay and failure statuses. It then repacks the extracted
+source and compares bytes exactly. The archive includes mathematical study
+sources only, not Fathom compiler/runtime sources or executables.
