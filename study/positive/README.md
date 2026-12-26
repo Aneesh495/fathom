@@ -16,3 +16,9 @@ oracle over 5,000 small formulas, 40,000 valuations, and the exact work
 boundary. Budget exhaustion or the 2,048-term cap yields unknown with no
 partial answer; invalid expression structure is distinct from unknown.
 The independent checks are finite, not a claim about full Scala semantics.
+
+`Include` compares two formulas in the same atom universe. Every minimal
+left mask must contain at least one minimal right mask. Otherwise the
+first uncovered mask is itself a reproducible counterexample. The shared
+work budget includes both normalizations and all comparison steps. The
+independent direct valuation tests check 3,025 ordered inclusion goals.
