@@ -57,8 +57,8 @@ func (f Formula) countNormalized(n Result, budget int) CountResult {
 		}
 		mask := uint64(1) << bit
 		low, high := make([]uint64, 0, len(terms)), make([]uint64, 0, len(terms))
-		// Clearing equal low bits preserves numerical order only up to
-		// ties; minimize the restricted high branch explicitly.
+		// Restrict each term and minimize the high branch explicitly.
+		// Previously examined lower bits are absent from every term.
 		for _, x := range terms {
 			if !spend() {
 				return nil, false
@@ -111,7 +111,6 @@ func (f Formula) countNormalized(n Result, budget int) CountResult {
 	}
 	return CountResult{Status: Complete, Value: v, Work: work}
 }
-
 
 // ProfileResult reports the exact size and measured symbolic work of a
 // finite formula analysis. Work counts algorithmic operations, not elapsed

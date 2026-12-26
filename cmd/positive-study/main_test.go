@@ -74,7 +74,6 @@ func TestInvalidInputsDoNotProduceClaims(t *testing.T) {
 	}
 }
 
-
 func TestProfileCommandReportsExactWorkAndUniverse(t *testing.T) {
 	f := positive.Formula{Atoms: 2, Nodes: []positive.Node{{Kind: positive.Atom, Atom: 0}}}
 	raw, _ := json.Marshal(f)

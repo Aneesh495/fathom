@@ -63,7 +63,6 @@ func TestCountsBeyondMachineWordAndProductFamily(t *testing.T) {
 	}
 }
 
-
 func productFamily(groups int) Formula {
 	f := Formula{Atoms: groups * 2}
 	root := -1
