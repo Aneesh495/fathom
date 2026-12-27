@@ -1,0 +1,602 @@
+[
+  {
+    "path": ".editorconfig",
+    "mode": "100644"
+  },
+  {
+    "path": ".gitattributes",
+    "mode": "100644"
+  },
+  {
+    "path": ".gitignore",
+    "mode": "100644"
+  },
+  {
+    "path": "LICENSE",
+    "mode": "100644"
+  },
+  {
+    "path": "Makefile",
+    "mode": "100644"
+  },
+  {
+    "path": "README.md",
+    "mode": "100644"
+  },
+  {
+    "path": "SECURITY.md",
+    "mode": "100644"
+  },
+  {
+    "path": "cmd/fathom/main.go",
+    "mode": "100644"
+  },
+  {
+    "path": "cmd/fathom/main_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "cmd/fathom/missing_command_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "cmd/positive-study/main.go",
+    "mode": "100644"
+  },
+  {
+    "path": "cmd/positive-study/main_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "docs/architecture.md",
+    "mode": "100644"
+  },
+  {
+    "path": "docs/language.md",
+    "mode": "100644"
+  },
+  {
+    "path": "docs/machine.md",
+    "mode": "100644"
+  },
+  {
+    "path": "docs/typing.md",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/abs.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/adder.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/ascribe.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/bits.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/blockval.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/boolmatch.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/box.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/color.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/comment.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/compose.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/contextual.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/countdown.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/div.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/do.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/double.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/fact.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/fib.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/gcd.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/ge.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/greet.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/hex.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/id.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/len.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/list.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/localdef.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/logic.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/max.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/mod.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/nested.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/not.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/nullstr.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/obj.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/option.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/or.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/pair.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/power.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/prefix.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/rawstr.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/shadow.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/sign.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/strings.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/sum.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/traitm.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/underscore.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/unit.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "examples/xor.scala",
+    "mode": "100644"
+  },
+  {
+    "path": "go.mod",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/ast/ast.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/ast/decl.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/ast/expr.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/ast/pat.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/ast/print.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/ast/type.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/ast/walk.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/bc/buf.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/bc/decode.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/bc/decode_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/bc/op.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/check/check.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/check/check_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/check/enter.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/check/expr.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/check/given.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/check/given_trace.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/check/pat.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/check/sig.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/compile/compile.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/compile/disasm.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/compile/prog.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/compile/verify.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/compile/walk.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/diag/diag.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/diag/diag_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/driver/char_display_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/driver/driver.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/driver/examples_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/driver/field_assignment_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/driver/nullary_parens_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/driver/primitive_tostring_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/driver/string_charat_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/driver/string_length_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/driver/string_substring_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/driver/unqualified_method_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/eval/builtin.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/eval/eval.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/eval/eval_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/eval/match.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/eval/value.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/parser/decl.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/parser/expr.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/parser/parser.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/parser/parser_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/parser/pat.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/parser/type.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/scanner/interp.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/scanner/scanner.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/scanner/scanner_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/scanner/semi.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/span/span.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/span/span_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/token/token.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/token/token_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/types/intern.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/types/linear.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/types/print.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/types/sub.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/types/sub_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/types/subst.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/types/symbol.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/types/type.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/types/universe.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/vm/gc.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/vm/gc_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/vm/vm.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/vm/vm_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "scripts/compiler-source-files.json",
+    "mode": "100644"
+  },
+  {
+    "path": "scripts/package-compiler.py",
+    "mode": "100644"
+  },
+  {
+    "path": "scripts/verify-compiler-package.sh",
+    "mode": "100644"
+  },
+  {
+    "path": "scripts/verify.sh",
+    "mode": "100755"
+  },
+  {
+    "path": "study/positive/README.md",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/certificate.go",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/certificate_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/codec.go",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/codec_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/count.go",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/count_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/fixtures/count.json",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/fixtures/inclusion.json",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/include.go",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/include_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/normalize.go",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/normalize_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/package.py",
+    "mode": "100644"
+  },
+  {
+    "path": "study/positive/verify-package.sh",
+    "mode": "100644"
+  }
+]

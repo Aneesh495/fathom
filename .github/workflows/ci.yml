@@ -33,3 +33,10 @@ jobs:
           name: fathom-positive-study-source
           path: build/positive-study-source.tar.gz
           if-no-files-found: error
+      - name: Reproducible full compiler source and relocated acceptance
+        run: bash scripts/verify-compiler-package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fathom-compiler-source
+          path: build/fathom-compiler-source.tar.gz
+          if-no-files-found: error

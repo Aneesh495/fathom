@@ -33,6 +33,19 @@ go run ./cmd/fathom dis examples/fact.scala
 
 `fathom check` stops after elaboration. `fathom eval` uses the reference walker. `fathom run` compiles to bytecode and executes that.
 
+## Reproducible compiler source kit
+
+Run `bash scripts/verify-compiler-package.sh` from a clean source checkout
+with Go 1.25, Python 3, and make. It checks the deterministic source
+archive against the tracked Git files and modes, repeats the native
+compiler's full suite outside the checkout, and exercises the installed
+compiler on the contextual evidence example. The source archive is
+`build/fathom-compiler-source.tar.gz`; no prebuilt executable is included.
+
+`fathom givens examples/contextual.scala` produces structured resolution
+evidence without executing the source. The example evaluates to 33
+in both native execution paths.
+
 ## What the kernel contains
 
 * Classes, traits, objects, and enums, with Scala linearization.
