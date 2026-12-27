@@ -14,10 +14,17 @@ func (ck *Checker) resolveGiven(want *types.Type, sp span.Span) (*types.Symbol, 
 	if want == nil || want.IsError() {
 		return nil, false
 	}
+	record := ck.beginGivenTrace(want, sp)
+	if record != nil {
+		defer ck.endGivenTrace(record)
+	}
 	if ck.givenOpen == nil {
 		ck.givenOpen = map[*types.Type]bool{}
 	}
 	if ck.givenOpen[want] {
+		if record != nil {
+			record.Outcome = "recursive"
+		}
 		return nil, false
 	}
 	ck.givenOpen[want] = true
@@ -25,14 +32,25 @@ func (ck *Checker) resolveGiven(want *types.Type, sp span.Span) (*types.Symbol, 
 
 	cands := ck.gatherGivens(want)
 	type success struct {
-		sym *types.Symbol
-		t   *types.Type
+		sym   *types.Symbol
+		t     *types.Type
+		trace int
 	}
 	var ok []success
 	for _, cand := range cands {
 		got, good := ck.tryGiven(cand, want)
+		traceIndex := -1
+		if record != nil {
+			traceIndex = len(record.Candidates)
+			entry := GivenCandidate{Name: cand.Name, Status: "rejected"}
+			if good {
+				entry.Type = ck.Ctx.Format(got)
+				entry.Status = "dominated"
+			}
+			record.Candidates = append(record.Candidates, entry)
+		}
 		if good {
-			ok = append(ok, success{sym: cand, t: got})
+			ok = append(ok, success{sym: cand, t: got, trace: traceIndex})
 		}
 	}
 	if len(ok) == 0 {
@@ -41,7 +59,15 @@ func (ck *Checker) resolveGiven(want *types.Type, sp span.Span) (*types.Symbol, 
 	frontier := maximalGivenIndices(len(ok), func(i, j int) bool {
 		return ck.Ctx.Subtype(ok[i].t, ok[j].t)
 	})
+	if record != nil {
+		for _, i := range frontier {
+			record.Candidates[ok[i].trace].Status = "maximal"
+		}
+	}
 	if len(frontier) == 0 {
+		if record != nil {
+			record.Outcome = "ambiguous"
+		}
 		ck.errorf(sp, "ambiguous given instances for %s", ck.Ctx.Format(want))
 		return nil, false
 	}
@@ -50,9 +76,17 @@ func (ck *Checker) resolveGiven(want *types.Type, sp span.Span) (*types.Symbol, 
 		// Equivalent maximal instances keep lexical/companion precedence.
 		if !ck.Ctx.Subtype(ok[best].t, ok[other].t) ||
 			!ck.Ctx.Subtype(ok[other].t, ok[best].t) {
+			if record != nil {
+				record.Outcome = "ambiguous"
+			}
 			ck.errorf(sp, "ambiguous given instances for %s", ck.Ctx.Format(want))
 			return nil, false
 		}
+	}
+	if record != nil {
+		record.Outcome = "selected"
+		record.Chosen = ok[best].sym.Name
+		record.Candidates[ok[best].trace].Status = "selected"
 	}
 	return ok[best].sym, true
 }

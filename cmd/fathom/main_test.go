@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -17,7 +18,7 @@ func (w failedOutput) Write([]byte) (int, error) { return 0, w.err }
 func TestCLIPropagatesOutputFailure(t *testing.T) {
 	errSink := errors.New("output sink is full")
 	source := filepath.Join("..", "..", "examples", "greet.scala")
-	for _, command := range []string{"check", "run", "eval", "dis", "--help"} {
+	for _, command := range []string{"check", "run", "eval", "dis", "givens", "--help"} {
 		t.Run(command, func(t *testing.T) {
 			args := []string{command}
 			if command != "--help" {
@@ -190,6 +191,51 @@ func TestIntegerLiteralSemanticsAgreeAcrossEngines(t *testing.T) {
 				}
 				if (mode != "check" || tt.want == "") && out.String() != tt.want {
 					t.Errorf("%s output = %q, want %q", mode, out.String(), tt.want)
+				}
+			}
+		})
+	}
+}
+
+func TestGivenTraceReportsActualFrontierWithoutExecuting(t *testing.T) {
+	const typesSrc = "trait Base {}\ntrait Left extends Base {}\ntrait Right extends Base {}\ntrait Narrow extends Left {}\n"
+	const call = "def choose(n: Int)(using value: Base): Int = n\ndef main(): Int = choose(42) / 0\n"
+	for _, tc := range []struct {
+		name, declarations, outcome, chosen string
+		wantError                           bool
+	}{
+		{"selected", "given a: Left with {}\ngiven c: Narrow with {}\n", "selected", "c", false},
+		{"ambiguous", "given a: Left with {}\ngiven b: Right with {}\ngiven c: Narrow with {}\n", "ambiguous", "", true},
+		{"missing", "", "missing", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "givens.scala")
+			source := typesSrc + tc.declarations + call
+			if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+				t.Fatal(err)
+			}
+			var stdout bytes.Buffer
+			err := run([]string{"givens", path}, &stdout, io.Discard)
+			if (err != nil) != tc.wantError {
+				t.Fatalf("unexpected command error: %v", err)
+			}
+			var trace []struct {
+				Target, Outcome, Chosen string
+				Candidates              []struct{ Name, Status string }
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &trace); err != nil {
+				t.Fatal(err)
+			}
+			if len(trace) != 1 || trace[0].Target != "Base" || trace[0].Outcome != tc.outcome || trace[0].Chosen != tc.chosen {
+				t.Fatalf("unexpected trace: %+v", trace)
+			}
+			if tc.name == "ambiguous" {
+				states := map[string]string{}
+				for _, c := range trace[0].Candidates {
+					states[c.Name] = c.Status
+				}
+				if states["a"] != "dominated" || states["b"] != "maximal" || states["c"] != "maximal" {
+					t.Fatalf("unexpected frontier: %v", states)
 				}
 			}
 		})

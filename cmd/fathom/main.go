@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -24,7 +25,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("missing command")
 	}
 	switch args[0] {
-	case "run", "eval", "check", "dis":
+	case "run", "eval", "check", "dis", "givens":
 		if len(args) != 2 {
 			_ = usage(stderr)
 			return fmt.Errorf("%s requires exactly one source file", args[0])
@@ -42,9 +43,16 @@ func command(cmd, path string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	info, diags, err := driver.Load([]driver.Source{src})
+	load := driver.Load
+	if cmd == "givens" {
+		load = driver.LoadWithGivenTrace
+	}
+	info, diags, err := load([]driver.Source{src})
 	if diags != nil && diags.ErrorCount() > 0 {
 		fmt.Fprintln(stderr, diags.Render())
+	}
+	if cmd == "givens" && info != nil {
+		return errors.Join(err, json.NewEncoder(stdout).Encode(info.Givens))
 	}
 	if err != nil {
 		return err
@@ -95,6 +103,7 @@ Usage:
   fathom run <file.scala>     compile and execute on the bytecode machine
   fathom eval <file.scala>    execute with the reference walker
   fathom check <file.scala>   parse and typecheck
+  fathom givens <file.scala>  report given-resolution evidence as JSON
   fathom dis <file.scala>     print bytecode
 
 `)

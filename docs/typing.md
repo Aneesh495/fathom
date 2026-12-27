@@ -44,3 +44,11 @@ If several candidates succeed, compare every pair and retain the maximal specifi
 For `C extends C1 with C2 with Cn`, the linearization is `C` followed by the merge of `L(Cn) ... L(C1)`. Merge repeatedly takes the first head that does not occur in the tail of any list. That is the C3 condition Scala uses. `class D extends B with C`, when `B` and `C` both extend `A`, linearizes as `D, C, B, A, AnyRef, Any`.
 
 A parent cycle is cut rather than followed forever. The namer does not try to give a cycle a meaning beyond that.
+
+The optional `fathom givens <file.scala>` diagnostic reports each actual
+search as JSON without executing the program. It includes requested type,
+location, depth, candidate status, and selected or ambiguous outcome.
+Speculative nested searches complete before their parent, so depth indicates
+the nesting. A rejected candidate is not a universal impossibility proof.
+When typechecking fails, the command returns a nonzero status and the
+partial trace, with ordinary diagnostics still on stderr.

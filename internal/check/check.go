@@ -24,6 +24,7 @@ type Info struct {
 	Diags    *diag.List
 	Files    []*ast.File
 	Evidence map[ast.Node][]*types.Symbol
+	Givens   []GivenResolution
 	// Rewrites holds desugarings, such as for comprehensions, that were typechecked
 	// in place of the original node.
 	Rewrites map[ast.Node]ast.Expr
@@ -43,6 +44,9 @@ type Checker struct {
 	exts      []*extension
 	given     []*types.Symbol
 	givenOpen map[*types.Type]bool
+	trace     bool
+	traces    []GivenResolution
+	depth     int
 	busy      map[*types.Symbol]bool
 	main      *types.Symbol
 	files     []*ast.File
@@ -81,7 +85,20 @@ func New(diags *diag.List) *Checker {
 // Check elaborates files as one program. Prelude should already be included
 // by the driver when the caller wants the standard definitions.
 func Check(files []*ast.File) *Info {
+	return checkFiles(files, false)
+}
+
+// CheckWithGivenTrace records the decisions of the same checker, without execution.
+func CheckWithGivenTrace(files []*ast.File) *Info {
+	return checkFiles(files, true)
+}
+
+func checkFiles(files []*ast.File, trace bool) *Info {
 	ck := New(diag.NewList(120))
+	ck.trace = trace
+	if trace {
+		ck.traces = []GivenResolution{}
+	}
 	ck.files = files
 	for _, f := range files {
 		ck.enterFile(f)
@@ -94,7 +111,7 @@ func Check(files []*ast.File) *Info {
 	}
 	return &Info{
 		Ctx: ck.Ctx, Root: ck.Root, Types: ck.types, Syms: ck.syms,
-		Main: ck.main, Diags: ck.Diags, Files: files, Evidence: ck.evidence, Rewrites: ck.rewrites,
+		Main: ck.main, Diags: ck.Diags, Files: files, Evidence: ck.evidence, Rewrites: ck.rewrites, Givens: ck.traces,
 	}
 }
 
