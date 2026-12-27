@@ -104,8 +104,23 @@ func (f Formula) Normalize(budget int) Result {
 		return true
 	}
 	unknown := func() Result { return Result{Status: Unknown, Work: work} }
+	// Only the final node defines the formula. Validate every node above,
+	// but do not spend normalization work on unreachable subexpressions.
+	reachable := make([]bool, len(f.Nodes))
+	reachable[len(f.Nodes)-1] = true
+	for i := len(f.Nodes) - 1; i >= 0; i-- {
+		if reachable[i] {
+			n := f.Nodes[i]
+			if n.Kind == And || n.Kind == Or {
+				reachable[n.Left], reachable[n.Right] = true, true
+			}
+		}
+	}
 	forms := make([][]uint64, len(f.Nodes))
 	for i, n := range f.Nodes {
+		if !reachable[i] {
+			continue
+		}
 		if !spend() {
 			return unknown()
 		}
