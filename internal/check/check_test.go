@@ -176,3 +176,71 @@ func TestGivenSpecificityDoesNotLoseIncomparableCandidate(t *testing.T) {
 	good := typesSrc + "trait Both extends Left with Right {}\n" + a + b + "given c: Both with {}\n" + call
 	mustCheck(t, good)
 }
+
+func TestGivenFrontierMatchesFinitePartialOrders(t *testing.T) {
+	// Each six-bit mask builds a DAG on four labels. Transitive closure
+	// supplies the relation; a separate direct oracle checks all permutations.
+	cases := 0
+	for mask := 0; mask < 64; mask++ {
+		var relation [4][4]bool
+		bit := 0
+		for i := 0; i < 4; i++ {
+			relation[i][i] = true
+			for j := i + 1; j < 4; j++ {
+				relation[i][j] = mask&(1<<bit) != 0
+				bit++
+			}
+		}
+		for k := 0; k < 4; k++ {
+			for i := 0; i < 4; i++ {
+				for j := 0; j < 4; j++ {
+					relation[i][j] = relation[i][j] || relation[i][k] && relation[k][j]
+				}
+			}
+		}
+		for a := 0; a < 4; a++ {
+			for b := 0; b < 4; b++ {
+				if b == a {
+					continue
+				}
+				for c := 0; c < 4; c++ {
+					if c == a || c == b {
+						continue
+					}
+					d := 6 - a - b - c
+					order := []int{a, b, c, d}
+					got := maximalGivenIndices(4, func(i, j int) bool {
+						return relation[order[i]][order[j]]
+					})
+					var want []int
+					for i, label := range order {
+						hasPredecessor := false
+						for j := 0; j < label; j++ {
+							hasPredecessor = hasPredecessor || relation[j][label]
+						}
+						if !hasPredecessor {
+							want = append(want, i)
+						}
+					}
+					if len(got) != len(want) {
+						t.Fatalf("mask %d order %v: got %v want %v", mask, order, got, want)
+					}
+					for i := range want {
+						if got[i] != want[i] {
+							t.Fatalf("mask %d order %v: got %v want %v", mask, order, got, want)
+						}
+					}
+					cases++
+				}
+			}
+		}
+	}
+	if cases != 1536 {
+		t.Fatalf("expected 1536 controls, got %d", cases)
+	}
+	// Equivalence is not strict dominance and preserves discovery order.
+	got := maximalGivenIndices(3, func(i, j int) bool { return true })
+	if len(got) != 3 || got[0] != 0 || got[1] != 1 || got[2] != 2 {
+		t.Fatalf("equivalent candidates lost: %v", got)
+	}
+}

@@ -38,28 +38,50 @@ func (ck *Checker) resolveGiven(want *types.Type, sp span.Span) (*types.Symbol, 
 	if len(ok) == 0 {
 		return nil, false
 	}
-	best := ok[0]
-	ambiguous := false
-	for _, other := range ok[1:] {
-		aSub := ck.Ctx.Subtype(best.t, other.t)
-		bSub := ck.Ctx.Subtype(other.t, best.t)
-		switch {
-		case bSub && !aSub:
-			best = other
-			ambiguous = false
-		case aSub && !bSub:
-			// best stays
-		case aSub && bSub:
-			// equivalent, keep the earlier one
-		default:
-			ambiguous = true
-		}
-	}
-	if ambiguous {
+	frontier := maximalGivenIndices(len(ok), func(i, j int) bool {
+		return ck.Ctx.Subtype(ok[i].t, ok[j].t)
+	})
+	if len(frontier) == 0 {
 		ck.errorf(sp, "ambiguous given instances for %s", ck.Ctx.Format(want))
 		return nil, false
 	}
-	return best.sym, true
+	best := frontier[0]
+	for _, other := range frontier[1:] {
+		// Equivalent maximal instances keep lexical/companion precedence.
+		if !ck.Ctx.Subtype(ok[best].t, ok[other].t) ||
+			!ck.Ctx.Subtype(ok[other].t, ok[best].t) {
+			ck.errorf(sp, "ambiguous given instances for %s", ck.Ctx.Format(want))
+			return nil, false
+		}
+	}
+	return ok[best].sym, true
+}
+
+// maximalGivenIndices returns every undominated candidate in discovery order.
+// A strict subtype dominates its supertype. Comparing every unordered pair
+// avoids losing an earlier incomparable maximum when the current best is
+// replaced by a later, more specific candidate.
+func maximalGivenIndices(size int, subtype func(int, int) bool) []int {
+	dominated := make([]bool, size)
+	for i := 0; i < size; i++ {
+		for j := i + 1; j < size; j++ {
+			a := subtype(i, j)
+			b := subtype(j, i)
+			if a && !b {
+				dominated[j] = true
+			}
+			if b && !a {
+				dominated[i] = true
+			}
+		}
+	}
+	var result []int
+	for i, isDominated := range dominated {
+		if !isDominated {
+			result = append(result, i)
+		}
+	}
+	return result
 }
 
 func (ck *Checker) gatherGivens(want *types.Type) []*types.Symbol {
