@@ -99,3 +99,21 @@ func TestProfileScalingAndExplicitCutoff(t *testing.T) {
 		t.Fatal("oversized antichain returned a completed claim")
 	}
 }
+
+func TestUnreachableSubexpressionDoesNotExhaustRootBudget(t *testing.T) {
+	f := productFamily(12)
+	f.Nodes = append(f.Nodes, Node{Kind: True})
+	got := f.Count(2)
+	want := new(big.Int).Lsh(big.NewInt(1), uint(f.Atoms))
+	if got.Status != Complete || got.Value.Cmp(want) != 0 || got.Work != 2 {
+		t.Fatalf("unreachable prefix changed true: got %+v want %v", got, want)
+	}
+	if cut := f.Count(1); cut.Status != Unknown || cut.Value != nil {
+		t.Fatal("root count must respect its own budget")
+	}
+	// Retain validation of every node, including unreachable malformed nodes.
+	f.Nodes[0].Atom = f.Atoms
+	if got := f.Count(2); got.Status != Invalid {
+		t.Fatal("invalid unreachable node accepted")
+	}
+}
