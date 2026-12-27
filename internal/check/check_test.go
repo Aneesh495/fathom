@@ -244,3 +244,29 @@ func TestGivenFrontierMatchesFinitePartialOrders(t *testing.T) {
 		t.Fatalf("equivalent candidates lost: %v", got)
 	}
 }
+
+func TestGenericGivenSelectionUsesValueArgumentTypes(t *testing.T) {
+	source := "trait Tag[A] {}\n" +
+		"given intTag: Tag[Int] with {}\n" +
+		"given stringTag: Tag[String] with {}\n" +
+		"def choose[A](x: A)(using tag: Tag[A]): A = x\n" +
+		"def useInt(): Int = choose(42)\n" +
+		"def useString(): String = choose(\"hello\")\n"
+	file, diags := parser.Parse(span.NewFile("generic.scala", source))
+	if diags.HasErrors() {
+		t.Fatal(diags.Render())
+	}
+	info := CheckWithGivenTrace([]*ast.File{file})
+	if info.Diags.HasErrors() {
+		t.Fatal(info.Diags.Render())
+	}
+	var selected []string
+	for _, search := range info.Givens {
+		if search.Outcome == "selected" {
+			selected = append(selected, search.Chosen)
+		}
+	}
+	if strings.Join(selected, ",") != "intTag,stringTag" {
+		t.Fatalf("incorrect given evidence: %v", selected)
+	}
+}
