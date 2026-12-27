@@ -34,6 +34,14 @@ type Result struct {
 
 // Load parses sources in order. Later files see symbols entered by earlier ones.
 func Load(sources []Source) (*check.Info, *diag.List, error) {
+	return load(sources, false)
+}
+
+func LoadWithGivenTrace(sources []Source) (*check.Info, *diag.List, error) {
+	return load(sources, true)
+}
+
+func load(sources []Source, givenTrace bool) (*check.Info, *diag.List, error) {
 	var files []*ast.File
 	all := diag.NewList(200)
 	for _, src := range sources {
@@ -48,7 +56,12 @@ func Load(sources []Source) (*check.Info, *diag.List, error) {
 	if all.HasErrors() {
 		return nil, all, fmt.Errorf("parse failed")
 	}
-	info := check.Check(files)
+	var info *check.Info
+	if givenTrace {
+		info = check.CheckWithGivenTrace(files)
+	} else {
+		info = check.Check(files)
+	}
 	if info.Diags != nil {
 		for _, d := range info.Diags.Items {
 			all.Add(d)
