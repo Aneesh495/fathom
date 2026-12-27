@@ -20,7 +20,8 @@ func main() {
 
 func run(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return usage(stderr)
+		_ = usage(stderr)
+		return fmt.Errorf("missing command")
 	}
 	switch args[0] {
 	case "run", "eval", "check", "dis":
