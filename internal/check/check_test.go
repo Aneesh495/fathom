@@ -159,18 +159,20 @@ func TestNumericLiteralRange(t *testing.T) {
 	mustCheck(t, "val i = 9_223_372_036_854_775_807\nval h = 0x7FFF_FFFF_FFFF_FFFF\nval d = 1.0e308\nval n = -42\n")
 }
 
-
 func TestGivenSpecificityDoesNotLoseIncomparableCandidate(t *testing.T) {
 	const typesSrc = "trait Base {}\ntrait Left extends Base {}\ntrait Right extends Base {}\ntrait Narrow extends Left {}\n"
 	const a = "given a: Left with {}\n"
 	const b = "given b: Right with {}\n"
 	const c = "given c: Narrow with {}\n"
 	const call = "def choose(n: Int)(using value: Base): Int = n\ndef use(): Int = choose(42)\n"
-	for _, decls := range []string{a + b + c, a + c + b, b + a + c, b + c + a, c + a + b, c + b + a} {
-		info := checkSrc(t, typesSrc+decls+call)
+	orders := [][]string{{a, b, c}, {a, c, b}, {b, a, c}, {b, c, a}, {c, a, b}, {c, b, a}}
+	for _, decls := range orders {
+		source := typesSrc + strings.Join(decls, "") + call
+		info := checkSrc(t, source)
 		if !info.Diags.ByMessage("ambiguous given instances") {
 			t.Errorf("expected ambiguous maxima for %q; got %s", decls, info.Diags.Render())
 		}
 	}
-	mustCheck(t, typesSrc+"trait Both extends Left with Right {}\n"+a+b+"given c: Both with {}\n"+call)
+	good := typesSrc + "trait Both extends Left with Right {}\n" + a + b + "given c: Both with {}\n" + call
+	mustCheck(t, good)
 }
