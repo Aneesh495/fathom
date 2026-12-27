@@ -569,43 +569,47 @@ func (ck *Checker) applySymbol(sp span.Span, method *types.Symbol, recv *types.T
 			}
 		}
 	}
-	// Fill using clauses from the given scope when the caller did not pass them.
+	// First infer ordinary value arguments. A using target containing a
+	// fresh type variable must see the constraints supplied by those values.
 	var valueLists []types.ParamList
 	for _, list := range method.Lists {
-		if list.Using {
-			for _, p := range list.Params {
-				want := substSymType(ck.Ctx, p.Type, subst)
-				if g, ok := ck.resolveGiven(want, sp); ok {
-					if ck.subject != nil {
-						ck.evidence[ck.subject] = append(ck.evidence[ck.subject], g)
-					}
-				} else if !want.IsError() {
-					ck.errorf(sp, "no given instance of %s", ck.Ctx.Format(want))
-				}
+		if !list.Using {
+			valueLists = append(valueLists, list)
+		}
+	}
+	if len(valueLists) > 0 {
+		list := valueLists[0]
+		if len(args) != len(list.Params) {
+			ck.errorf(method.Span, "%s expects %d argument(s), found %d", method.Name, len(list.Params), len(args))
+			return ck.Ctx.Error
+		}
+		for i, a := range args {
+			want := substSymType(ck.Ctx, list.Params[i].Type, subst)
+			got := ck.synth(a)
+			if want != nil && !ck.Ctx.Constrain(got, want) && !ck.Ctx.Subtype(got, types.Repr(want)) {
+				ck.mismatch(a.Span(), got, types.Repr(want))
 			}
+		}
+	}
+	// Resolve the actual contextual types after available argument inference.
+	// Unconstrained variables remain available for existing contextual inference.
+	for _, list := range method.Lists {
+		if !list.Using {
 			continue
 		}
-		valueLists = append(valueLists, list)
-	}
-	if len(valueLists) == 0 {
-		res := method.Result
-		res = substSymType(ck.Ctx, res, subst)
-		return ck.Ctx.Instantiate(res, true)
-	}
-	list := valueLists[0]
-	if len(args) != len(list.Params) {
-		ck.errorf(method.Span, "%s expects %d argument(s), found %d", method.Name, len(list.Params), len(args))
-		return ck.Ctx.Error
-	}
-	for i, a := range args {
-		want := substSymType(ck.Ctx, list.Params[i].Type, subst)
-		got := ck.synth(a)
-		if want != nil && !ck.Ctx.Constrain(got, want) && !ck.Ctx.Subtype(got, types.Repr(want)) {
-			ck.mismatch(a.Span(), got, types.Repr(want))
+		for _, p := range list.Params {
+			want := ck.Ctx.Instantiate(substSymType(ck.Ctx, p.Type, subst), false)
+			if g, ok := ck.resolveGiven(want, sp); ok {
+				if ck.subject != nil {
+					ck.evidence[ck.subject] = append(ck.evidence[ck.subject], g)
+				}
+			} else if want != nil && !want.IsError() {
+				ck.errorf(sp, "no given instance of %s", ck.Ctx.Format(want))
+			}
 		}
 	}
 	res := substSymType(ck.Ctx, method.Result, subst)
-	return ck.Ctx.Instantiate(res, len(fresh) > 0 || len(method.TParams) > 0)
+	return ck.Ctx.Instantiate(res, len(valueLists) == 0 || len(fresh) > 0 || len(method.TParams) > 0)
 }
 
 func (ck *Checker) synthTypeApply(e *ast.TypeApplyExpr) *types.Type {
