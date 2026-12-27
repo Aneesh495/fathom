@@ -37,7 +37,7 @@ A method found on a parent is instantiated from the parent clause of the receive
 
 Search walks outward through lexical scopes, then the companions of the type constructors in the target. A candidate's type parameters are fresh variables, constrained so that the candidate's result matches the target. Using parameters of the candidate are resolved recursively. The set of targets already being searched rejects a given that requires itself.
 
-If several candidates succeed, the more specific one wins: its type is a subtype of the other's, and not the other way around. Two incomparable successes are an ambiguity error. The chosen symbol is stored on the call as evidence. Both executors read that evidence, so they cannot pick different instances.
+If several candidates succeed, compare every pair and retain the maximal specificity frontier: a strict subtype dominates its supertype. Incomparable maximal candidates are ambiguous, regardless of declaration order. Equivalent maximal candidates retain discovery order. A later candidate cannot erase an earlier incomparable maximum. The chosen symbol is stored on the call as evidence. Both executors read that evidence, so they cannot pick different instances.
 
 ## Linearization
 
