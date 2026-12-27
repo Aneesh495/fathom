@@ -58,6 +58,9 @@ def package(destination):
     print(f"positive study source bytes={len(data)} sha256={hashlib.sha256(data).hexdigest()}")
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) == 2 and sys.argv[1] in ("-h", "--help"):
+        print("usage: package.py output.tar.gz")
+        raise SystemExit(0)
+    if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
         raise SystemExit("usage: package.py output.tar.gz")
     package(Path(sys.argv[1]))
