@@ -270,3 +270,35 @@ func TestGenericGivenSelectionUsesValueArgumentTypes(t *testing.T) {
 		t.Fatalf("incorrect given evidence: %v", selected)
 	}
 }
+
+func TestGivenTraceRetainsNestedAndRecursiveSearches(t *testing.T) {
+	source := "trait Base {}\ntrait Leaf {}\n" +
+		"given leaf: Leaf with {}\n" +
+		"given lifted(using dep: Leaf): Base with {}\n" +
+		"given self(using dep: Base): Base with {}\n" +
+		"def choose(n: Int)(using value: Base): Int = n\n" +
+		"def use(): Int = choose(42)\n"
+	file, diags := parser.Parse(span.NewFile("nested.scala", source))
+	if diags.HasErrors() {
+		t.Fatal(diags.Render())
+	}
+	info := CheckWithGivenTrace([]*ast.File{file})
+	if info.Diags.HasErrors() {
+		t.Fatal(info.Diags.Render())
+	}
+	var nested, recursive, parent bool
+	for _, resolution := range info.Givens {
+		if resolution.Depth > 0 && resolution.Chosen == "leaf" {
+			nested = true
+		}
+		if resolution.Depth > 0 && resolution.Outcome == "recursive" {
+			recursive = true
+		}
+		if resolution.Depth == 0 && resolution.Chosen == "lifted" {
+			parent = true
+		}
+	}
+	if !nested || !recursive || !parent {
+		t.Fatalf("missing nested evidence: %+v", info.Givens)
+	}
+}
