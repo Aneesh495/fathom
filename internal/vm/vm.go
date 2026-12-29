@@ -27,6 +27,7 @@ const (
 	tObj
 	tClos
 	tChar
+	tNull
 )
 
 type val struct {
@@ -42,6 +43,8 @@ func (v val) String() string {
 	switch v.tag {
 	case tUnit:
 		return "()"
+	case tNull:
+		return "null"
 	case tBool:
 		if v.b {
 			return "true"
@@ -199,7 +202,7 @@ func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
 		case bc.OpUnit:
 			fr.push(val{tag: tUnit})
 		case bc.OpNull:
-			fr.push(val{})
+			fr.push(val{tag: tNull})
 		case bc.OpPop:
 			fr.pop()
 		case bc.OpDup:
@@ -579,7 +582,7 @@ func (m *Machine) equal(a, b val) bool {
 		return false
 	}
 	switch a.tag {
-	case tUnit:
+	case tUnit, tNull:
 		return true
 	case tBool:
 		return a.b == b.b
@@ -619,6 +622,8 @@ func (m *Machine) show(v val) string {
 	switch v.tag {
 	case tUnit:
 		return "()"
+	case tNull:
+		return "null"
 	case tBool:
 		if v.b {
 			return "true"

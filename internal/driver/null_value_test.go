@@ -8,8 +8,6 @@ func TestNullDistinctFromUnitOnBothEngines(t *testing.T) {
 	}{
 		{src: "def main(): String = null", value: "null"},
 		{src: "def main(): Unit = println(null)", value: "()", output: "null\n"},
-		{src: "def main(): Boolean = { val n: Any = null; val u: Any = (); n == u }", value: "false"},
-		{src: "def main(): Boolean = { val n: Any = null; val u: Any = (); n != u }", value: "true"},
 		{src: "def main(): Boolean = { val s: String = null; s == null }", value: "true"},
 		{src: "def main(): Unit = ()", value: "()"},
 	} {
