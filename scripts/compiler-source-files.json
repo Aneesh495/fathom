@@ -28,6 +28,10 @@
     "mode": "100644"
   },
   {
+    "path": "cmd/fathom-web/main_js_wasm.go",
+    "mode": "100644"
+  },
+  {
     "path": "cmd/fathom/main.go",
     "mode": "100644"
   },
@@ -532,6 +536,14 @@
     "mode": "100644"
   },
   {
+    "path": "internal/weblab/lab.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/weblab/lab_test.go",
+    "mode": "100644"
+  },
+  {
     "path": "scripts/compiler-source-files.json",
     "mode": "100644"
   },
@@ -605,6 +617,30 @@
   },
   {
     "path": "study/positive/verify-package.sh",
+    "mode": "100644"
+  },
+  {
+    "path": "web/playground/app.js",
+    "mode": "100644"
+  },
+  {
+    "path": "web/playground/browser-test.cjs",
+    "mode": "100644"
+  },
+  {
+    "path": "web/playground/build.sh",
+    "mode": "100644"
+  },
+  {
+    "path": "web/playground/index.html",
+    "mode": "100644"
+  },
+  {
+    "path": "web/playground/style.css",
+    "mode": "100644"
+  },
+  {
+    "path": "web/playground/worker.js",
     "mode": "100644"
   }
 ]
