@@ -372,6 +372,10 @@
     "mode": "100644"
   },
   {
+    "path": "internal/driver/null_value_test.go",
+    "mode": "100644"
+  },
+  {
     "path": "internal/driver/nullary_parens_test.go",
     "mode": "100644"
   },
@@ -513,6 +517,10 @@
   },
   {
     "path": "internal/vm/gc_test.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/vm/null_value_test.go",
     "mode": "100644"
   },
   {
