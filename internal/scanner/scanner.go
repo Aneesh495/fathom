@@ -337,7 +337,7 @@ func (s *Scanner) lexNumber(start int, nl bool) token.Token {
 		}
 		lit := s.src[start:s.off]
 		sp := s.span(start, s.off)
-		if n == 0 || strings.HasSuffix(lit, "_") || strings.Contains(lit, "__") {
+		if n == 0 || strings.HasPrefix(lit[2:], "_") || strings.HasSuffix(lit, "_") || strings.Contains(lit, "__") {
 			s.error(sp, "malformed integer literal")
 		}
 		return token.Token{Kind: token.Int, Lit: lit, Span: sp, Newline: nl}
