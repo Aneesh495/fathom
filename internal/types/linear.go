@@ -105,58 +105,56 @@ func (c *Context) classSymbol(t *Type) *Symbol {
 }
 
 func mergeLin(seqs [][]*Symbol) []*Symbol {
+	out, _, _ := mergeLinCounted(seqs)
+	return out
+}
+
+// Track each symbol's remaining tail multiplicity. When a sequence advances,
+// its new head leaves the tail once. This preserves the literal C3 selection
+// order even for conflicting or repeated parent lists.
+func mergeLinCounted(seqs [][]*Symbol) ([]*Symbol, int, int) {
 	var out []*Symbol
-	guard := 0
-	limit := 0
+	tails := make(map[*Symbol]int)
+	limit := 2
+	tailUpdates, probes := 0, 0
 	for _, s := range seqs {
 		limit += len(s)
+		for i := 1; i < len(s); i++ {
+			tails[s[i]]++
+			tailUpdates++
+		}
 	}
-	limit += 2
-	for guard < limit {
-		guard++
-		nonempty := false
-		for _, s := range seqs {
-			if len(s) > 0 {
-				nonempty = true
-				break
-			}
-		}
-		if !nonempty {
-			return out
-		}
+	for guard := 0; guard < limit; guard++ {
 		var pick *Symbol
 		for _, s := range seqs {
 			if len(s) == 0 {
 				continue
 			}
-			h := s[0]
-			if !inAnyTail(seqs, h) {
-				pick = h
+			probes++
+			if tails[s[0]] == 0 {
+				pick = s[0]
 				break
 			}
 		}
 		if pick == nil {
-			return out
+			return out, tailUpdates, probes
 		}
 		out = append(out, pick)
 		for i := range seqs {
 			if len(seqs[i]) > 0 && seqs[i][0] == pick {
 				seqs[i] = seqs[i][1:]
+				if len(seqs[i]) > 0 {
+					h := seqs[i][0]
+					tails[h]--
+					tailUpdates++
+					if tails[h] == 0 {
+						delete(tails, h)
+					}
+				}
 			}
 		}
 	}
-	return out
-}
-
-func inAnyTail(seqs [][]*Symbol, h *Symbol) bool {
-	for _, s := range seqs {
-		for i := 1; i < len(s); i++ {
-			if s[i] == h {
-				return true
-			}
-		}
-	}
-	return false
+	return out, tailUpdates, probes
 }
 
 // LookupMember finds name in the linearization of t, then in refinements.
