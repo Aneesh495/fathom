@@ -207,3 +207,99 @@ func stringsJoin(xs []string) string {
 	}
 	return s
 }
+
+func TestLinearizationTailIndexMatchesLiteralMerge(t *testing.T) {
+	c := univ()
+	symbols := make([]*Symbol, 128)
+	for i := range symbols {
+		symbols[i] = c.NewSymbol("Node", SymTrait)
+	}
+	copySeqs := func(seqs [][]*Symbol) [][]*Symbol {
+		return append([][]*Symbol(nil), seqs...)
+	}
+	literal := func(seqs [][]*Symbol) ([]*Symbol, int) {
+		seqs = copySeqs(seqs)
+		var out []*Symbol
+		visits := 0
+		for {
+			var pick *Symbol
+		heads:
+			for _, s := range seqs {
+				if len(s) == 0 {
+					continue
+				}
+				for _, other := range seqs {
+					for j := 1; j < len(other); j++ {
+						visits++
+						if other[j] == s[0] {
+							continue heads
+						}
+					}
+				}
+				pick = s[0]
+				break
+			}
+			if pick == nil {
+				return out, visits
+			}
+			out = append(out, pick)
+			for i, s := range seqs {
+				if len(s) != 0 && s[0] == pick {
+					seqs[i] = s[1:]
+				}
+			}
+		}
+	}
+	equal := func(a, b []*Symbol) bool {
+		if len(a) != len(b) {
+			return false
+		}
+		for i := range a {
+			if a[i] != b[i] {
+				return false
+			}
+		}
+		return true
+	}
+	state := uint32(7)
+	next := func(bound uint32) int {
+		state = state*1664525 + 1013904223
+		return int((state >> 8) % bound)
+	}
+	for trial := 0; trial < 1024; trial++ {
+		seqs := make([][]*Symbol, next(9))
+		for i := range seqs {
+			seqs[i] = make([]*Symbol, next(12))
+			for j := range seqs[i] {
+				seqs[i][j] = symbols[next(19)]
+			}
+		}
+		want, _ := literal(seqs)
+		got, _, _ := mergeLinCounted(copySeqs(seqs))
+		if !equal(got, want) || !equal(mergeLin(copySeqs(seqs)), want) {
+			t.Fatalf("literal merge disagreement at trial %d", trial)
+		}
+	}
+	// Explicit inconsistent order, duplicate entries and nil heads.
+	for _, seqs := range [][][]*Symbol{
+		{{symbols[0], symbols[1]}, {symbols[1], symbols[0]}},
+		{{symbols[0], symbols[0]}},
+		{{nil, symbols[0]}, {symbols[1]}},
+	} {
+		want, _ := literal(seqs)
+		if !equal(mergeLin(copySeqs(seqs)), want) {
+			t.Fatal("partial merge order changed")
+		}
+	}
+
+	wide := make([][]*Symbol, 64)
+	for i := range wide {
+		wide[i] = append([]*Symbol{symbols[i]}, symbols[64:]...)
+	}
+	want, visits := literal(wide)
+	got, updates, probes := mergeLinCounted(copySeqs(wide))
+	if !equal(got, want) || len(got) != 128 || visits != 5767840 || updates != 8192 || probes != 2144 {
+		t.Fatalf("wide merge: length=%d literal=%d updates=%d probes=%d", len(got), visits, updates, probes)
+	}
+	t.Logf("C3 merge: %d literal tail visits, %d indexed tail updates and %d head probes", visits, updates, probes)
+}
