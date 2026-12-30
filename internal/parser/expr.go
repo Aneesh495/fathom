@@ -147,6 +147,9 @@ func (p *Parser) parsePostfix(e ast.Expr) ast.Expr {
 				if len(args) > 0 {
 					end = args[len(args)-1].Span()
 				}
+				if p.prev.Kind == token.RBrack {
+					end = p.prev.Span
+				}
 				e = &ast.TypeApplyExpr{S: span.Merge(e.Span(), end), Fun: e, Args: args}
 			}
 		case token.LBrace:
