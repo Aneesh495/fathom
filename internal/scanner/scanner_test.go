@@ -305,7 +305,6 @@ func TestDecimalSeparatorsStayWithinDigitRuns(t *testing.T) {
 	}
 }
 
-
 func TestRadixSeparatorsStayWithinDigitRuns(t *testing.T) {
 	for _, literal := range []string{"0x_1", "0X_F", "0b_1", "0B_0", "0x1_", "0b1__0"} {
 		t.Run(literal, func(t *testing.T) {
