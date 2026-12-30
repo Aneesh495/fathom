@@ -178,3 +178,20 @@ func FuzzParse(f *testing.F) {
 		_, _ = Parse(span.NewFile("fuzz.scala", src))
 	})
 }
+
+func TestTypeApplicationIncludesClosingBracketInSpan(t *testing.T) {
+	for _, source := range []string{"f[Int]", "f[Int, String]", "f[Int][String]"} {
+		f := parseOK(t, source+"\n")
+		stmt, ok := f.Stats[0].(*ast.ExprStmt)
+		if !ok {
+			t.Fatalf("expected expression statement: %s", source)
+		}
+		expr, ok := stmt.X.(*ast.TypeApplyExpr)
+		if !ok {
+			t.Fatalf("expected type application: %s", source)
+		}
+		if got := expr.Span(); got.Start != 0 || got.End != len(source) {
+			t.Fatalf("wrong source span for %s: %d..%d", source, got.Start, got.End)
+		}
+	}
+}
