@@ -304,3 +304,23 @@ func TestDecimalSeparatorsStayWithinDigitRuns(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRadixSeparatorsStayWithinDigitRuns(t *testing.T) {
+	for _, literal := range []string{"0x_1", "0X_F", "0b_1", "0B_0", "0x1_", "0b1__0"} {
+		t.Run(literal, func(t *testing.T) {
+			_, first, errors := dump(literal)
+			if first == nil || first.Kind != token.Int || first.Lit != literal || errors != 1 {
+				t.Fatalf("literal %q: token %+v, diagnostics %d; want one diagnostic for the complete literal", literal, first, errors)
+			}
+		})
+	}
+	for _, literal := range []string{"0x1_F", "0Xf_F", "0b1_0", "0B0_1"} {
+		t.Run(literal, func(t *testing.T) {
+			got, _, errors := dump(literal)
+			if got != "integer:"+literal || errors != 0 {
+				t.Fatalf("literal %q: tokens %q, diagnostics %d", literal, got, errors)
+			}
+		})
+	}
+}
