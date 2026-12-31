@@ -14,48 +14,60 @@ func (m *Machine) gc() {
 			o.mark = false
 		}
 	}
+	// Mark at discovery, not when popped: shared references and cycles
+	// enter the explicit gray worklist at most once.
+	var gray []*object
+	enqueue := func(v val) {
+		if v.tag != tObj && v.tag != tClos {
+			return
+		}
+		o := m.obj(v.ref)
+		if o == nil || o.mark {
+			return
+		}
+		o.mark = true
+		gray = append(gray, o)
+	}
 	for _, g := range m.globals {
-		m.markVal(g)
+		enqueue(g)
 	}
 	for _, fr := range m.frames {
 		if fr == nil {
 			continue
 		}
 		for _, v := range fr.locals {
-			m.markVal(v)
+			enqueue(v)
 		}
 		for _, v := range fr.stack {
-			m.markVal(v)
+			enqueue(v)
 		}
 	}
-	var free []int
+	for len(gray) > 0 {
+		last := len(gray) - 1
+		o := gray[last]
+		gray[last] = nil
+		gray = gray[:last]
+		for _, f := range o.fields {
+			enqueue(f)
+		}
+		for _, c := range o.caps {
+			enqueue(c)
+		}
+	}
+
+	// Reconstruct the complete free list, including previously swept
+	// holes. A repeated collection must not forget reusable references.
+	free := m.free[:0]
 	for i, o := range m.heap {
-		if i == 0 || o == nil {
+		if i == 0 {
 			continue
 		}
-		if !o.mark {
+		if o == nil || !o.mark {
 			m.heap[i] = nil
 			free = append(free, i)
 		}
 	}
 	m.free = free
-}
-
-func (m *Machine) markVal(v val) {
-	if v.tag != tObj && v.tag != tClos {
-		return
-	}
-	o := m.obj(v.ref)
-	if o == nil || o.mark {
-		return
-	}
-	o.mark = true
-	for _, f := range o.fields {
-		m.markVal(f)
-	}
-	for _, c := range o.caps {
-		m.markVal(c)
-	}
 }
 
 // LiveObjects reports how many heap slots are occupied. Tests use it to see

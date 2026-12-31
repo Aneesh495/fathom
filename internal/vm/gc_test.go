@@ -107,3 +107,51 @@ func TestGCDeepGraphWithoutHostRecursion(t *testing.T) {
 		t.Fatalf("deep graph collection failed in bounded-stack child: %v\n%s", err, out)
 	}
 }
+
+func TestGCMatchesIndependentReachabilityModel(t *testing.T) {
+	const n = 512
+	m := &Machine{prog: testProg(), heap: []*object{nil}}
+	refs := make([]int, n)
+	edges := make([][]int, n)
+	for i := range refs {
+		refs[i] = m.alloc(1, i%2 == 0, 0, nil)
+	}
+	for i, ref := range refs {
+		base := i / 128 * 128
+		target := base + (i*17+3)%128
+		edges[i] = append(edges[i], target)
+		m.heap[ref].fields[0] = val{tag: tObj, ref: refs[target]}
+		if i%2 == 0 {
+			capture := base + (i*29+11)%128
+			edges[i] = append(edges[i], capture)
+			m.heap[ref].caps = []val{{tag: tClos, ref: refs[capture]}}
+		}
+	}
+	roots := []int{0, 130, 251}
+	m.globals = []val{{tag: tObj, ref: refs[roots[0]]}, {tag: tInt, ref: refs[300]}}
+	m.frames = []*frame{nil, {locals: []val{{tag: tClos, ref: refs[roots[1]]}},
+		stack: []val{{tag: tObj, ref: refs[roots[2]]}, {tag: tObj, ref: n + 99}}}}
+	want := make([]bool, n)
+	queue := append([]int(nil), roots...)
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+		if want[id] {
+			continue
+		}
+		want[id] = true
+		queue = append(queue, edges[id]...)
+	}
+	m.gc()
+	for i, ref := range refs {
+		if (m.obj(ref) != nil) != want[i] {
+			t.Fatalf("reference %d alive=%v, oracle=%v", ref, m.obj(ref) != nil, want[i])
+		}
+	}
+	m.gc()
+	for i, ref := range refs {
+		if (m.obj(ref) != nil) != want[i] {
+			t.Fatalf("second sweep changed reachability at %d", ref)
+		}
+	}
+}
