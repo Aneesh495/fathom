@@ -372,3 +372,59 @@ func TestFailedInvariantConstraintRestoresBothBounds(t *testing.T) {
 		t.Error("valid invariant retry did not commit both bounds")
 	}
 }
+
+func TestUnionSubtypingDecomposesLeftBeforeRightChoice(t *testing.T) {
+	c := univ()
+	atoms := []*Type{c.IntType(), c.StringType(), c.BooleanType()}
+	// Deliberately construct raw, differently associated union trees. Real
+	// types can be normalized, but the judgment must not rely on pointer equality.
+	build := func(mask int, reverse bool) *Type {
+		var out *Type
+		for step := 0; step < len(atoms); step++ {
+			i := step
+			if reverse { i = len(atoms)-1-step }
+			if mask & (1 << i) == 0 { continue }
+			if out == nil { out = atoms[i] } else { out = &Type{Kind: TyUnion, L: out, R: atoms[i]} }
+		}
+		return out
+	}
+	for lhs := 1; lhs < 8; lhs++ {
+		for rhs := 1; rhs < 8; rhs++ {
+			want := lhs &^ rhs == 0
+			if got := c.Subtype(build(lhs, false), build(rhs, true)); got != want {
+				t.Errorf("union mask %03b <: %03b = %v, want %v", lhs, rhs, got, want)
+			}
+		}
+	}
+	f1 := c.Fun([]*Type{c.IntType()}, c.IntType())
+	f2 := c.Fun([]*Type{c.StringType()}, c.StringType())
+	union := &Type{Kind: TyUnion, L:f1, R:f2}
+	if !c.Subtype(union,c.Fun([]*Type{c.Bot},c.Top)) {
+		t.Fatal("both function union arms satisfy contravariant/covariant bound")
+	}
+	if c.Subtype(union,f1) { t.Fatal("one compatible arm is insufficient") }
+}
+
+func TestSelectionCanUseRightLowerBoundAfterLeftUpperFails(t *testing.T) {
+	c := univ()
+	selection := func(name string, lo, hi *Type) *Type {
+		owner := c.NewSymbol(name, SymTrait)
+		owner.Flags = FlagAbstract
+		owner.Parents = []*Type{c.AnyRef.Type}
+		owner.Type = c.Named(owner, nil)
+		c.installThis(owner)
+		member := c.NewSymbol("Elem", SymType)
+		member.Flags = FlagAbstract
+		member.Type, member.Result = lo, hi
+		member.Skolem = c.Skolem("Elem", lo, hi)
+		owner.AddMember(member)
+		p := c.NewSymbol(name+"Value", SymTerm)
+		p.Flags = FlagStable | FlagParam
+		p.Type = owner.Type
+		return c.Select(&Path{Head:p}, "Elem")
+	}
+	left := selection("LeftBound", c.Bot, c.Top)
+	right := selection("RightBound", left, c.Top)
+	if !c.Subtype(left,right) { t.Fatal("left selection is the explicit lower bound of right") }
+	if c.Subtype(right,left) { t.Fatal("lower bound does not prove reciprocal subtyping") }
+}
