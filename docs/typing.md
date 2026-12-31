@@ -23,6 +23,8 @@ An abstract type member therefore satisfies `p.A <: Any` and does not satisfy `p
 
 ## Inference
 
+Each individual `Constrain(found, expected)` judgment is atomic with respect to mutable lower and upper bounds. The recursive judgment records the first pre-mutation pair for each touched inference variable, even when repeated occurrences constrain that variable more than once. If any subgoal fails, restoring all recorded pairs removes earlier refinements as well as the failing refinement. Successful judgments keep accumulated bounds; rigid variables are never changed. The journal needs O(v) storage for v distinct variables touched and O(v) rollback work. This does not roll back structural interning or representation-link compression and does not make an entire speculative given search transactional.
+
 A call with omitted type arguments creates a fresh variable for each parameter. Arguments are constrained against the substituted parameter types. A variable on the right of `<:` accumulates a lower bound. A variable on the left accumulates an upper bound. At the end, a variable becomes its lower bound if that bound is not `Nothing`, otherwise its upper bound if that bound is not `Any`. A variable with no bound becomes an error, so an unconstrained type parameter cannot leak into a typed program.
 
 `id(1)` for `def id[A](x: A): A` therefore has type `Int`.

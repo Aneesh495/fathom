@@ -359,9 +359,34 @@ func (c *Context) Glb(a, b *Type) *Type {
 	return c.Inter(a, b)
 }
 
+type constraintBounds struct {
+	lo, hi *Type
+}
+
+// rememberConstraintBounds records the first mutation in a single constraint.
+// Repeated occurrences of a variable may refine its bounds more than once.
+func rememberConstraintBounds(changes map[*Type]constraintBounds, v *Type) {
+	if _, present := changes[v]; !present {
+		changes[v] = constraintBounds{lo: v.Lo, hi: v.Hi}
+	}
+}
+
 // Constrain records found <: expected, binding inference variables.
-// Rigid failure returns false and does not mutate skolems.
+// Bounds change atomically for this judgment: a failed later component
+// restores all earlier lower and upper bounds to their entry values.
+// Rigid skolems are never mutated.
 func (c *Context) Constrain(found, expected *Type) bool {
+	changes := make(map[*Type]constraintBounds)
+	if c.constrain(found, expected, changes) {
+		return true
+	}
+	for v, previous := range changes {
+		v.Lo, v.Hi = previous.lo, previous.hi
+	}
+	return false
+}
+
+func (c *Context) constrain(found, expected *Type, changes map[*Type]constraintBounds) bool {
 	found, expected = Repr(found), Repr(expected)
 	if found == nil || expected == nil {
 		return false
@@ -373,20 +398,22 @@ func (c *Context) Constrain(found, expected *Type) bool {
 		return true
 	}
 	if expected.Kind == TyVar && !expected.Skolem {
+		rememberConstraintBounds(changes, expected)
 		expected.Lo = c.Lub(expected.Lo, found)
 		return c.boundsConsistent(expected)
 	}
 	if found.Kind == TyVar && !found.Skolem {
+		rememberConstraintBounds(changes, found)
 		found.Hi = c.Glb(found.Hi, expected)
 		return c.boundsConsistent(found)
 	}
 	if found.Kind == TyFun && expected.Kind == TyFun && len(found.Params) == len(expected.Params) {
 		for i := range found.Params {
-			if !c.Constrain(expected.Params[i], found.Params[i]) {
+			if !c.constrain(expected.Params[i], found.Params[i], changes) {
 				return false
 			}
 		}
-		return c.Constrain(found.Res, expected.Res)
+		return c.constrain(found.Res, expected.Res, changes)
 	}
 	if found.Kind == TyNamed && expected.Kind == TyNamed && found.Sym == expected.Sym {
 		params := classParams(found.Sym)
@@ -395,11 +422,11 @@ func (c *Context) Constrain(found, expected *Type) bool {
 			for i := range found.Args {
 				switch params[i].Variance {
 				case Covariant:
-					ok = c.Constrain(found.Args[i], expected.Args[i])
+					ok = c.constrain(found.Args[i], expected.Args[i], changes)
 				case Contravariant:
-					ok = c.Constrain(expected.Args[i], found.Args[i])
+					ok = c.constrain(expected.Args[i], found.Args[i], changes)
 				default:
-					ok = c.Constrain(found.Args[i], expected.Args[i]) && c.Constrain(expected.Args[i], found.Args[i])
+					ok = c.constrain(found.Args[i], expected.Args[i], changes) && c.constrain(expected.Args[i], found.Args[i], changes)
 				}
 				if !ok {
 					return false
