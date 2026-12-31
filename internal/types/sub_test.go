@@ -303,3 +303,72 @@ func TestLinearizationTailIndexMatchesLiteralMerge(t *testing.T) {
 	}
 	t.Logf("C3 merge: %d literal tail visits, %d indexed tail updates and %d head probes", visits, updates, probes)
 }
+
+func TestFailedConstraintPreservesInferenceBounds(t *testing.T) {
+	c := univ()
+	v := c.Fresh("bounded", 1)
+	if !c.Constrain(v, c.IntType()) {
+		t.Fatal("setup upper bound")
+	}
+	lo, hi := v.Lo, v.Hi
+	if c.Constrain(c.StringType(), v) {
+		t.Fatal("incompatible constraint accepted")
+	}
+	if v.Lo != lo || v.Hi != hi {
+		t.Error("failed lower bound changed inference state")
+	}
+	if !c.Constrain(c.IntType(), v) {
+		t.Error("valid retry rejected after earlier failure")
+	}
+
+	w := c.Fresh("lower", 1)
+	if !c.Constrain(c.StringType(), w) {
+		t.Fatal("setup lower bound")
+	}
+	lo, hi = w.Lo, w.Hi
+	if c.Constrain(w, c.IntType()) {
+		t.Fatal("incompatible upper bound accepted")
+	}
+	if w.Lo != lo || w.Hi != hi {
+		t.Error("failed upper bound changed inference state")
+	}
+
+	x, y := c.Fresh("parameter", 1), c.Fresh("result", 1)
+	found := c.Fun([]*Type{x, y}, c.StringType())
+	expected := c.Fun([]*Type{c.IntType(), c.BooleanType()}, c.IntType())
+	if c.Constrain(found, expected) {
+		t.Fatal("incompatible function accepted")
+	}
+	if x.Lo != c.Bot || x.Hi != c.Top || y.Lo != c.Bot || y.Hi != c.Top {
+		t.Error("late function failure retained earlier parameter bounds")
+	}
+	if !c.Constrain(c.Fun([]*Type{x, y}, c.StringType()),
+		c.Fun([]*Type{c.StringType(), c.IntType()}, c.StringType())) ||
+		x.Lo != c.StringType() || y.Lo != c.IntType() {
+		t.Error("successful retry failed to commit fresh bounds")
+	}
+}
+
+func TestFailedInvariantConstraintRestoresBothBounds(t *testing.T) {
+	c := univ()
+	box := c.NewSymbol("Pair", SymClass)
+	for _, name := range []string{"A", "B"} {
+		p := c.NewSymbol(name, SymTypeParam)
+		p.Variance = Invariant
+		p.Skolem = c.Skolem(name, c.Bot, c.Top)
+		box.AddMember(p)
+	}
+	v := c.Fresh("A", 1)
+	found := c.Named(box, []*Type{v, c.StringType()})
+	expected := c.Named(box, []*Type{c.IntType(), c.IntType()})
+	if c.Constrain(found, expected) {
+		t.Fatal("incompatible invariant application accepted")
+	}
+	if v.Lo != c.Bot || v.Hi != c.Top {
+		t.Error("failed invariant pair retained one or both bounds")
+	}
+	expected = c.Named(box, []*Type{c.StringType(), c.StringType()})
+	if !c.Constrain(found, expected) || v.Lo != c.StringType() || v.Hi != c.StringType() {
+		t.Error("valid invariant retry did not commit both bounds")
+	}
+}
