@@ -64,6 +64,10 @@
     "mode": "100644"
   },
   {
+    "path": "docs/subtyping-decomposition.md",
+    "mode": "100644"
+  },
+  {
     "path": "docs/typing.md",
     "mode": "100644"
   },
