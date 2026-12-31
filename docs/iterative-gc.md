@@ -1,0 +1,9 @@
+# Precise iterative VM heap marking
+
+The VM stores integer heap references in tagged values. Only object and closure tags are traversed. Globals, each non-nil frame's locals and operand stack form the roots. Instance fields and closure captures are directed heap edges.
+
+Clear previous marks at collection start. For each root, validate its tag and reference; mark it at discovery and push it onto an explicit gray stack. Pop a gray object and discover its field and capture references. Mark-at-discovery means any shared or cyclic object is pushed at most once. The invariant is that all discovered objects are reachable, and every outgoing edge of a processed object has been examined. When no gray objects remain, all reachable objects are marked by induction on paths from roots. The sweep retains marked objects, clears other slots, and rebuilds the free list from every empty positive slot, including holes from prior collections. Slot zero remains reserved.
+
+For H allocated slots, R roots, and E edges of reachable objects, the collection is O(H+R+E) time. The gray stack uses O(reachable objects) worst-case auxiliary storage, but traversal depth does not consume recursively nested host frames. A chain has a bounded frontier; a wide graph may require more worklist storage. This is stop-the-world mark-sweep, not a generational, concurrent or moving collector.
+
+The native regressions reproduce a 256-slot reuse failure after repeated sweeps and host stack exhaustion on a 50,000-object cyclic graph in an isolated subprocess with a 256 KiB host stack limit. A deterministic 512-node independent reachability oracle checks globals, frames, captures, cycles, invalid references, primitive tags and repeated collection. Run `go test ./internal/vm`; the standard verification script also runs the complete compiler and native browser checks.
