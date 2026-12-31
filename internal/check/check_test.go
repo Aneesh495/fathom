@@ -304,54 +304,53 @@ func TestGivenTraceRetainsNestedAndRecursiveSearches(t *testing.T) {
 }
 
 func TestGivenCandidateBoundsAreIsolated(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		firstFails bool
-		reverse bool
-	}{
-		{"rejected candidate then viable candidate", true, false},
-		{"viable candidate then rejected candidate", true, true},
-		{"ambiguous viable candidates", false, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			ck := New(nil)
-			ctx := ck.Ctx
-			tag := ctx.NewSymbol("Tag", types.SymTrait)
-			param := ctx.NewSymbol("A", types.SymTypeParam)
-			tag.AddMember(param)
-			a := ctx.Fresh("A", 0)
-			want := ctx.Named(tag, []*types.Type{a})
-			first := ctx.NewSymbol("intTag", types.SymMethod)
-			first.Flags = types.FlagGiven
-			first.Result = ctx.Named(tag, []*types.Type{ctx.IntType()})
-			if tc.firstFails {
-				dep := ctx.NewSymbol("missing", types.SymTerm)
-				dep.Type = ctx.BooleanType()
-				first.Lists = []types.ParamList{{Using: true, Params: []*types.Symbol{dep}}}
+	run := func(t *testing.T, firstFails, reverse bool) {
+		ck := New(nil)
+		ctx := ck.Ctx
+		tag := ctx.NewSymbol("Tag", types.SymTrait)
+		param := ctx.NewSymbol("A", types.SymTypeParam)
+		tag.AddMember(param)
+		a := ctx.Fresh("A", 0)
+		want := ctx.Named(tag, []*types.Type{a})
+		first := ctx.NewSymbol("intTag", types.SymMethod)
+		first.Flags = types.FlagGiven
+		first.Result = ctx.Named(tag, []*types.Type{ctx.IntType()})
+		if firstFails {
+			dep := ctx.NewSymbol("missing", types.SymTerm)
+			dep.Type = ctx.BooleanType()
+			first.Lists = []types.ParamList{{Using: true, Params: []*types.Symbol{dep}}}
+		}
+		second := ctx.NewSymbol("stringTag", types.SymMethod)
+		second.Flags = types.FlagGiven
+		second.Result = ctx.Named(tag, []*types.Type{ctx.StringType()})
+		ck.given = []*types.Symbol{first, second}
+		if reverse {
+			ck.given = []*types.Symbol{second, first}
+		}
+		got, ok := ck.resolveGiven(want, span.Span{})
+		if firstFails {
+			if !ok || got != second {
+				t.Errorf("expected viable stringTag; got %v, %v", got, ok)
 			}
-			second := ctx.NewSymbol("stringTag", types.SymMethod)
-			second.Flags = types.FlagGiven
-			second.Result = ctx.Named(tag, []*types.Type{ctx.StringType()})
-			ck.given = []*types.Symbol{first, second}
-			if tc.reverse {
-				ck.given = []*types.Symbol{second, first}
+			if a.Lo != ctx.StringType() || a.Hi != ctx.StringType() {
+				t.Errorf("selected bounds = %s .. %s", ctx.Format(a.Lo), ctx.Format(a.Hi))
 			}
-			got, ok := ck.resolveGiven(want, span.Span{})
-			if tc.firstFails {
-				if !ok || got != second {
-					t.Errorf("expected viable stringTag; got %v, %v", got, ok)
-				}
-				if a.Lo != ctx.StringType() || a.Hi != ctx.StringType() {
-					t.Errorf("selected bounds = %s .. %s", ctx.Format(a.Lo), ctx.Format(a.Hi))
-				}
-			} else {
-				if ok || !ck.Diags.ByMessage("ambiguous given instances") {
-					t.Error("two incompatible viable candidates should be ambiguous")
-				}
-				if a.Lo != ctx.Bot || a.Hi != ctx.Top {
-					t.Errorf("ambiguous search leaked bounds %s .. %s", ctx.Format(a.Lo), ctx.Format(a.Hi))
-				}
+		} else {
+			if ok || !ck.Diags.ByMessage("ambiguous given instances") {
+				t.Error("two incompatible viable candidates should be ambiguous")
 			}
-		})
+			if a.Lo != ctx.Bot || a.Hi != ctx.Top {
+				t.Errorf("ambiguous search leaked bounds %s .. %s", ctx.Format(a.Lo), ctx.Format(a.Hi))
+			}
+		}
 	}
+	t.Run("rejected candidate then viable candidate", func(t *testing.T) {
+		run(t, true, false)
+	})
+	t.Run("viable candidate then rejected candidate", func(t *testing.T) {
+		run(t, true, true)
+	})
+	t.Run("ambiguous viable candidates", func(t *testing.T) {
+		run(t, false, false)
+	})
 }
