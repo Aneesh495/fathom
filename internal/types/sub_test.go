@@ -407,7 +407,7 @@ func TestUnionSubtypingDecomposesLeftBeforeRightChoice(t *testing.T) {
 	f1 := c.Fun([]*Type{c.IntType()}, c.IntType())
 	f2 := c.Fun([]*Type{c.StringType()}, c.StringType())
 	union := &Type{Kind: TyUnion, L: f1, R: f2}
-	if !c.Subtype(union, c.Fun([]*Type{c.Bot},c.Top)) {
+	if !c.Subtype(union, c.Fun([]*Type{c.Bot}, c.Top)) {
 		t.Fatal("both function union arms satisfy contravariant/covariant bound")
 	}
 	if c.Subtype(union, f1) {
@@ -431,7 +431,7 @@ func TestSelectionCanUseRightLowerBoundAfterLeftUpperFails(t *testing.T) {
 		p := c.NewSymbol(name+"Value", SymTerm)
 		p.Flags = FlagStable | FlagParam
 		p.Type = owner.Type
-		return c.Select(&Path{Head:p}, "Elem")
+		return c.Select(&Path{Head: p}, "Elem")
 	}
 	left := selection("LeftBound", c.Bot, c.Top)
 	right := selection("RightBound", left, c.Top)

@@ -55,26 +55,13 @@ func (c *Context) sub(sub, super *Type, st *subState) bool {
 }
 
 func (c *Context) sub1(sub, super *Type, st *subState) bool {
-	// Universal goals must decompose before choosing a right union arm.
-	// Each left union arm may satisfy a different right alternative.
-	if sub.Kind == TyUnion {
-		return c.sub(sub.L, super, st) && c.sub(sub.R, super, st)
-	}
-	if super.Kind == TyInter {
-		return c.sub(sub, super.L, st) && c.sub(sub, super.R, st)
-	}
-
 	// Open path selections in the direction that preserves soundness.
 	// A selection on the left contributes its upper bound. A selection on the
 	// right contributes its lower bound.
 	if sub.Kind == TySelect {
 		if up, ok := c.boundOf(sub, true, st); ok && up != sub {
-			if c.sub(up, super, st) {
-				return true
-			}
+			return c.sub(up, super, st)
 		}
-		// An unsuccessful upper-bound derivation does not rule out the
-		// independently sound lower-bound proof for the selected target.
 	}
 	if super.Kind == TySelect {
 		if lo, ok := c.boundOf(super, false, st); ok && lo != super {
@@ -100,6 +87,8 @@ func (c *Context) sub1(sub, super *Type, st *subState) bool {
 	}
 
 	switch super.Kind {
+	case TyInter:
+		return c.sub(sub, super.L, st) && c.sub(sub, super.R, st)
 	case TyUnion:
 		return c.sub(sub, super.L, st) || c.sub(sub, super.R, st)
 	case TyFun:
@@ -109,6 +98,8 @@ func (c *Context) sub1(sub, super *Type, st *subState) bool {
 	}
 
 	switch sub.Kind {
+	case TyUnion:
+		return c.sub(sub.L, super, st) && c.sub(sub.R, super, st)
 	case TyInter:
 		return c.sub(sub.L, super, st) || c.sub(sub.R, super, st)
 	case TyFun:
