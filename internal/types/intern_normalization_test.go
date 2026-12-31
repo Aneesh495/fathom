@@ -151,7 +151,11 @@ func TestNormalizationLiteralOracle(t *testing.T) {
 				if visits != 512*512 || len(arms) != 512*513/2 {
 					t.Fatalf("unexpected fixture size: %d visits %d arms", visits, len(arms))
 				}
-				t.Logf("%s: %d literal visits, %d expanded arms, %d unique arms", k, visits, len(arms), len(flatten(k, parts)))
+				unique := flatten(k, parts)
+				if len(unique) != 512 {
+					t.Fatalf("%s shared suffix emitted %d arms, want 512", k, len(unique))
+				}
+				t.Logf("%s: %d literal visits, %d expanded arms, %d emitted arms", k, visits, len(arms), len(unique))
 			}
 		}
 	}

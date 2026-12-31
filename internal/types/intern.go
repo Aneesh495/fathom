@@ -1,6 +1,7 @@
 package types
 
 import (
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -110,14 +111,12 @@ func (c *Context) Fun(params []*Type, res *Type) *Type {
 // Union returns a flattened, ordered union. Bot is the identity. Top absorbs.
 func (c *Context) Union(parts ...*Type) *Type {
 	flat := flatten(TyUnion, parts)
-	flat = uniqueTypes(flat)
 	if len(flat) == 0 {
 		return c.Bot
 	}
-	var kept []*Type
+	kept := flat[:0]
 	for _, p := range flat {
-		p = Repr(p)
-		if p == nil || p.Kind == TyBot {
+		if p.Kind == TyBot {
 			continue
 		}
 		if p.Kind == TyTop || p.Kind == TyError {
@@ -125,7 +124,6 @@ func (c *Context) Union(parts ...*Type) *Type {
 		}
 		kept = append(kept, p)
 	}
-	kept = uniqueTypes(kept)
 	if len(kept) == 0 {
 		return c.Bot
 	}
@@ -139,10 +137,9 @@ func (c *Context) Union(parts ...*Type) *Type {
 // Inter returns a flattened intersection. Top is the identity. Bot absorbs.
 func (c *Context) Inter(parts ...*Type) *Type {
 	flat := flatten(TyInter, parts)
-	var kept []*Type
+	kept := flat[:0]
 	for _, p := range flat {
-		p = Repr(p)
-		if p == nil || p.Kind == TyTop {
+		if p.Kind == TyTop {
 			continue
 		}
 		if p.Kind == TyBot || p.Kind == TyError {
@@ -150,7 +147,6 @@ func (c *Context) Inter(parts ...*Type) *Type {
 		}
 		kept = append(kept, p)
 	}
-	kept = uniqueTypes(kept)
 	if len(kept) == 0 {
 		return c.Top
 	}
@@ -332,14 +328,22 @@ func nameHash(s *Symbol) int {
 	return h
 }
 
+// flatten visits each represented node once, preserving the first occurrence
+// order of leaves. Interned n-ary types share right-nested suffixes, so a
+// traversal of occurrences may expand the same subtree many times.
 func flatten(k Kind, parts []*Type) []*Type {
 	var out []*Type
+	seen := make(map[*Type]struct{})
 	var walk func(*Type)
 	walk = func(t *Type) {
 		t = Repr(t)
 		if t == nil {
 			return
 		}
+		if _, ok := seen[t]; ok {
+			return
+		}
+		seen[t] = struct{}{}
 		if t.Kind == k {
 			walk(t.L)
 			walk(t.R)
@@ -353,23 +357,13 @@ func flatten(k Kind, parts []*Type) []*Type {
 	return out
 }
 
-func uniqueTypes(in []*Type) []*Type {
-	seen := map[*Type]bool{}
-	var out []*Type
-	for _, t := range in {
-		t = Repr(t)
-		if t == nil || seen[t] {
-			continue
-		}
-		seen[t] = true
-		out = append(out, t)
-	}
-	return out
-}
-
 func sortTypes(in []*Type) {
-	// Insertion sort keeps the implementation obvious and avoids importing sort
-	// for a handful of union arms.
+	// Most expressions have just a few arms. Keep insertion sort for those,
+	// and use stable sorting for wide types to bound adversarial ordering work.
+	if len(in) > 32 {
+		sort.SliceStable(in, func(i, j int) bool { return typeLess(in[i], in[j]) })
+		return
+	}
 	for i := 1; i < len(in); i++ {
 		j := i
 		for j > 0 && typeLess(in[j], in[j-1]) {
