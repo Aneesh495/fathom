@@ -378,12 +378,49 @@ func rememberConstraintBounds(changes map[*Type]constraintBounds, v *Type) {
 func (c *Context) Constrain(found, expected *Type) bool {
 	changes := make(map[*Type]constraintBounds)
 	if c.constrain(found, expected, changes) {
+		for v, previous := range changes {
+			if c.constraintProbe != nil {
+				if _, present := c.constraintProbe[v]; !present {
+					c.constraintProbe[v] = previous
+				}
+			}
+		}
 		return true
 	}
 	for v, previous := range changes {
 		v.Lo, v.Hi = previous.lo, previous.hi
 	}
 	return false
+}
+
+// ProbeConstraints runs speculative judgments against the current bounds.
+// Every successful Constrain is journaled until the probe returns. The
+// returned closure installs the resulting bounds; call it only if this
+// alternative is selected and the original bounds have not changed. Nested
+// installations participate in their enclosing probe's rollback.
+func (c *Context) ProbeConstraints(run func()) (commit func()) {
+	parent := c.constraintProbe
+	changes := make(map[*Type]constraintBounds)
+	c.constraintProbe = changes
+	defer func() {
+		for v, previous := range changes {
+			v.Lo, v.Hi = previous.lo, previous.hi
+		}
+		c.constraintProbe = parent
+	}()
+	run()
+	final := make(map[*Type]constraintBounds, len(changes))
+	for v := range changes {
+		final[v] = constraintBounds{lo: v.Lo, hi: v.Hi}
+	}
+	return func() {
+		for v, bounds := range final {
+			if c.constraintProbe != nil {
+				rememberConstraintBounds(c.constraintProbe, v)
+			}
+			v.Lo, v.Hi = bounds.lo, bounds.hi
+		}
+	}
 }
 
 func (c *Context) constrain(found, expected *Type, changes map[*Type]constraintBounds) bool {

@@ -10,6 +10,8 @@ import (
 type Context struct {
 	Fuel int
 
+	constraintProbe map[*Type]constraintBounds
+
 	Top   *Type
 	Bot   *Type
 	Error *Type

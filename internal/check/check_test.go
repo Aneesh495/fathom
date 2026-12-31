@@ -354,3 +354,33 @@ func TestGivenCandidateBoundsAreIsolated(t *testing.T) {
 		run(t, false, false)
 	})
 }
+
+func TestNestedConstraintProbeRollsBackInstalledChild(t *testing.T) {
+	ctx := New(nil).Ctx
+	a := ctx.Fresh("A", 0)
+	b := ctx.Fresh("B", 0)
+	outer := ctx.ProbeConstraints(func() {
+		if !ctx.Constrain(ctx.IntType(), a) {
+			t.Fatal("outer bound failed")
+		}
+		child := ctx.ProbeConstraints(func() {
+			if !ctx.Constrain(a, ctx.IntType()) || !ctx.Constrain(ctx.StringType(), b) {
+				t.Fatal("child bounds failed")
+			}
+		})
+		if a.Hi != ctx.Top || b.Lo != ctx.Bot {
+			t.Fatal("unselected child changed outer bounds")
+		}
+		child()
+		if a.Hi != ctx.IntType() || b.Lo != ctx.StringType() {
+			t.Fatal("child installation lost bounds")
+		}
+	})
+	if a.Lo != ctx.Bot || a.Hi != ctx.Top || b.Lo != ctx.Bot {
+		t.Fatal("outer rollback lost its entry state")
+	}
+	outer()
+	if a.Lo != ctx.IntType() || a.Hi != ctx.IntType() || b.Lo != ctx.StringType() {
+		t.Fatal("selected outer probe lost nested bounds")
+	}
+}
