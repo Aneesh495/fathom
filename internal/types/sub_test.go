@@ -382,15 +382,23 @@ func TestUnionSubtypingDecomposesLeftBeforeRightChoice(t *testing.T) {
 		var out *Type
 		for step := 0; step < len(atoms); step++ {
 			i := step
-			if reverse { i = len(atoms)-1-step }
-			if mask & (1 << i) == 0 { continue }
-			if out == nil { out = atoms[i] } else { out = &Type{Kind: TyUnion, L: out, R: atoms[i]} }
+			if reverse {
+				i = len(atoms) - 1 - step
+			}
+			if mask&(1<<i) == 0 {
+				continue
+			}
+			if out == nil {
+				out = atoms[i]
+			} else {
+				out = &Type{Kind: TyUnion, L: out, R: atoms[i]}
+			}
 		}
 		return out
 	}
 	for lhs := 1; lhs < 8; lhs++ {
 		for rhs := 1; rhs < 8; rhs++ {
-			want := lhs &^ rhs == 0
+			want := lhs&^rhs == 0
 			if got := c.Subtype(build(lhs, false), build(rhs, true)); got != want {
 				t.Errorf("union mask %03b <: %03b = %v, want %v", lhs, rhs, got, want)
 			}
@@ -398,11 +406,13 @@ func TestUnionSubtypingDecomposesLeftBeforeRightChoice(t *testing.T) {
 	}
 	f1 := c.Fun([]*Type{c.IntType()}, c.IntType())
 	f2 := c.Fun([]*Type{c.StringType()}, c.StringType())
-	union := &Type{Kind: TyUnion, L:f1, R:f2}
-	if !c.Subtype(union,c.Fun([]*Type{c.Bot},c.Top)) {
+	union := &Type{Kind: TyUnion, L: f1, R: f2}
+	if !c.Subtype(union, c.Fun([]*Type{c.Bot},c.Top)) {
 		t.Fatal("both function union arms satisfy contravariant/covariant bound")
 	}
-	if c.Subtype(union,f1) { t.Fatal("one compatible arm is insufficient") }
+	if c.Subtype(union, f1) {
+		t.Fatal("one compatible arm is insufficient")
+	}
 }
 
 func TestSelectionCanUseRightLowerBoundAfterLeftUpperFails(t *testing.T) {
@@ -425,6 +435,10 @@ func TestSelectionCanUseRightLowerBoundAfterLeftUpperFails(t *testing.T) {
 	}
 	left := selection("LeftBound", c.Bot, c.Top)
 	right := selection("RightBound", left, c.Top)
-	if !c.Subtype(left,right) { t.Fatal("left selection is the explicit lower bound of right") }
-	if c.Subtype(right,left) { t.Fatal("lower bound does not prove reciprocal subtyping") }
+	if !c.Subtype(left, right) {
+		t.Fatal("left selection is the explicit lower bound of right")
+	}
+	if c.Subtype(right, left) {
+		t.Fatal("lower bound does not prove reciprocal subtyping")
+	}
 }
