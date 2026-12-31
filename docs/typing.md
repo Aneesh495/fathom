@@ -52,3 +52,13 @@ Speculative nested searches complete before their parent, so depth indicates
 the nesting. A rejected candidate is not a universal impossibility proof.
 When typechecking fails, the command returns a nonzero status and the
 partial trace, with ordinary diagnostics still on stderr.
+
+## Canonical union and intersection normalization
+
+The constructors in `internal/types/intern.go` represent a normalized n-ary type as an interned, right-nested binary tree. Union removes bottom, intersection removes top; the first absorbing bound or error in discovery order is returned unchanged. Other type kinds (including the opposite connective) are opaque leaves. A linked inference variable is resolved with `Repr` before identity comparison; unlinked variables retain their distinct pointers and ordering by variable ID.
+
+A left-to-right traversal marks each represented pointer before descending into a matching connective. The first encounter of any subtree emits the same leaf sequence as literal expansion; later encounters cannot introduce a leaf whose first occurrence was not already emitted. Thus the distinct leaf sequence and first absorbing value are preserved. Filtering in place keeps that order, and stable sorting by kind and identity preserves the canonical interning keys. The seen set is operation-local, not cached across inference mutations.
+
+For k distinct reachable nodes, e child/root references, and a distinct surviving arms, traversal takes O(k + e) expected time with hash lookup and O(k) visited storage (plus recursion depth). Literal occurrence expansion can repeat overlapping suffixes quadratically: all 512 suffixes of one canonical tree produce 262,144 node visits and 131,328 arm occurrences, although only 512 distinct leaves exist. Small arm lists use insertion sort; larger lists use Go's stable sorting to avoid quadratic insertion comparisons on reverse order. Interning the right-nested result still visits a−1 pairs. This is scoped to constructor normalization, not a complexity claim about full Scala subtyping or inference.
+
+`go test -v -run '^TestNormalization' ./internal/types` compares canonical pointers with an independent literal expansion and stable key order, exercises absorbing bounds, variable links, opposite connectives and deterministic varied inputs, and checks the shared-suffix arm cardinality. Run `go test -run '^$' -bench '^BenchmarkNormalization' -benchmem ./internal/types` for ordered, reversed and shared inputs at three widths. Timings are machine-dependent; the cardinality checks are deterministic.
