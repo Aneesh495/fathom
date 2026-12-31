@@ -32,13 +32,18 @@ func (ck *Checker) resolveGiven(want *types.Type, sp span.Span) (*types.Symbol, 
 
 	cands := ck.gatherGivens(want)
 	type success struct {
-		sym   *types.Symbol
-		t     *types.Type
-		trace int
+		sym    *types.Symbol
+		t      *types.Type
+		trace  int
+		commit func()
 	}
 	var ok []success
 	for _, cand := range cands {
-		got, good := ck.tryGiven(cand, want)
+		var got *types.Type
+		var good bool
+		commit := ck.Ctx.ProbeConstraints(func() {
+			got, good = ck.tryGiven(cand, want)
+		})
 		traceIndex := -1
 		if record != nil {
 			traceIndex = len(record.Candidates)
@@ -50,7 +55,7 @@ func (ck *Checker) resolveGiven(want *types.Type, sp span.Span) (*types.Symbol, 
 			record.Candidates = append(record.Candidates, entry)
 		}
 		if good {
-			ok = append(ok, success{sym: cand, t: got, trace: traceIndex})
+			ok = append(ok, success{sym: cand, t: got, trace: traceIndex, commit: commit})
 		}
 	}
 	if len(ok) == 0 {
@@ -88,6 +93,7 @@ func (ck *Checker) resolveGiven(want *types.Type, sp span.Span) (*types.Symbol, 
 		record.Chosen = ok[best].sym.Name
 		record.Candidates[ok[best].trace].Status = "selected"
 	}
+	ok[best].commit()
 	return ok[best].sym, true
 }
 

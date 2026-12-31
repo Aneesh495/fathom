@@ -41,6 +41,12 @@ Search walks outward through lexical scopes, then the companions of the type con
 
 If several candidates succeed, compare every pair and retain the maximal specificity frontier: a strict subtype dominates its supertype. Incomparable maximal candidates are ambiguous, regardless of declaration order. Equivalent maximal candidates retain discovery order. A later candidate cannot erase an earlier incomparable maximum. The chosen symbol is stored on the call as evidence. Both executors read that evidence, so they cannot pick different instances.
 
+### Speculative inference bounds
+
+A candidate search is an alternative, not an unconditional constraint on the caller. Each successful individual constraint records its variable's entry lower and upper bounds on first touch. While probing a candidate, those entries are also retained in an outer journal: a successful dependency search can install its own selected delta without escaping the caller's speculative journal. On returning from the probe, save the final bounds and restore the first-touch entries. Every candidate therefore starts from the same caller bounds. Only a selected maximal candidate installs its saved delta; failure or ambiguity leaves the caller's bounds unchanged.
+
+With k distinct mutated variables in a probe, checkpoint, restore and selected installation take O(k) space and expected O(k) additional map work, apart from the individual judgments' own work. This is a bound journal, not a transaction over all checker diagnostics, intern-table allocations or AST evidence. It does not claim complete Scala contextual resolution. The tests use invariant Tag[A] with Int and String candidates, an unavailable dependency, reverse discovery order, ambiguity and nested successful deltas that are later rolled back by the outer probe.
+
 ## Linearization
 
 For `C extends C1 with C2 with Cn`, the linearization is `C` followed by the merge of `L(Cn) ... L(C1)`. Merge repeatedly takes the first head that does not occur in the tail of any list. That is the C3 condition Scala uses. `class D extends B with C`, when `B` and `C` both extend `A`, linearizes as `D, C, B, A, AnyRef, Any`.

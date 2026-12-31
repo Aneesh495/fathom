@@ -302,3 +302,85 @@ func TestGivenTraceRetainsNestedAndRecursiveSearches(t *testing.T) {
 		t.Fatalf("missing nested evidence: %+v", info.Givens)
 	}
 }
+
+func TestGivenCandidateBoundsAreIsolated(t *testing.T) {
+	run := func(t *testing.T, firstFails, reverse bool) {
+		ck := New(nil)
+		ctx := ck.Ctx
+		tag := ctx.NewSymbol("Tag", types.SymTrait)
+		param := ctx.NewSymbol("A", types.SymTypeParam)
+		tag.AddMember(param)
+		a := ctx.Fresh("A", 0)
+		want := ctx.Named(tag, []*types.Type{a})
+		first := ctx.NewSymbol("intTag", types.SymMethod)
+		first.Flags = types.FlagGiven
+		first.Result = ctx.Named(tag, []*types.Type{ctx.IntType()})
+		if firstFails {
+			dep := ctx.NewSymbol("missing", types.SymTerm)
+			dep.Type = ctx.BooleanType()
+			first.Lists = []types.ParamList{{Using: true, Params: []*types.Symbol{dep}}}
+		}
+		second := ctx.NewSymbol("stringTag", types.SymMethod)
+		second.Flags = types.FlagGiven
+		second.Result = ctx.Named(tag, []*types.Type{ctx.StringType()})
+		ck.given = []*types.Symbol{first, second}
+		if reverse {
+			ck.given = []*types.Symbol{second, first}
+		}
+		got, ok := ck.resolveGiven(want, span.Span{})
+		if firstFails {
+			if !ok || got != second {
+				t.Errorf("expected viable stringTag; got %v, %v", got, ok)
+			}
+			if a.Lo != ctx.StringType() || a.Hi != ctx.StringType() {
+				t.Errorf("selected bounds = %s .. %s", ctx.Format(a.Lo), ctx.Format(a.Hi))
+			}
+		} else {
+			if ok || !ck.Diags.ByMessage("ambiguous given instances") {
+				t.Error("two incompatible viable candidates should be ambiguous")
+			}
+			if a.Lo != ctx.Bot || a.Hi != ctx.Top {
+				t.Errorf("ambiguous search leaked bounds %s .. %s", ctx.Format(a.Lo), ctx.Format(a.Hi))
+			}
+		}
+	}
+	t.Run("rejected candidate then viable candidate", func(t *testing.T) {
+		run(t, true, false)
+	})
+	t.Run("viable candidate then rejected candidate", func(t *testing.T) {
+		run(t, true, true)
+	})
+	t.Run("ambiguous viable candidates", func(t *testing.T) {
+		run(t, false, false)
+	})
+}
+
+func TestNestedConstraintProbeRollsBackInstalledChild(t *testing.T) {
+	ctx := New(nil).Ctx
+	a := ctx.Fresh("A", 0)
+	b := ctx.Fresh("B", 0)
+	outer := ctx.ProbeConstraints(func() {
+		if !ctx.Constrain(ctx.IntType(), a) {
+			t.Fatal("outer bound failed")
+		}
+		child := ctx.ProbeConstraints(func() {
+			if !ctx.Constrain(a, ctx.IntType()) || !ctx.Constrain(ctx.StringType(), b) {
+				t.Fatal("child bounds failed")
+			}
+		})
+		if a.Hi != ctx.Top || b.Lo != ctx.Bot {
+			t.Fatal("unselected child changed outer bounds")
+		}
+		child()
+		if a.Hi != ctx.IntType() || b.Lo != ctx.StringType() {
+			t.Fatal("child installation lost bounds")
+		}
+	})
+	if a.Lo != ctx.Bot || a.Hi != ctx.Top || b.Lo != ctx.Bot {
+		t.Fatal("outer rollback lost its entry state")
+	}
+	outer()
+	if a.Lo != ctx.IntType() || a.Hi != ctx.IntType() || b.Lo != ctx.StringType() {
+		t.Fatal("selected outer probe lost nested bounds")
+	}
+}
