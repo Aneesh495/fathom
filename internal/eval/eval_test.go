@@ -216,3 +216,72 @@ func TestCaseRenderingBoundedStack(t *testing.T) {
 		}
 	}
 }
+
+func TestEvaluatorCallResourceBoundary(t *testing.T) {
+	mode := os.Getenv("FATHOM_EVAL_CALL_CHILD")
+	if mode == "" {
+		for _, kind := range []string{"tail", "nontail", "closure", "bounded"} {
+			cmd := exec.Command(os.Args[0], "-test.run=^TestEvaluatorCallResourceBoundary$")
+			cmd.Env = append(os.Environ(), "FATHOM_EVAL_CALL_CHILD="+kind, "GOTRACEBACK=none")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				if len(out) > 2048 {
+					out = out[:2048]
+				}
+				t.Errorf("%s evaluator call failed: %v\n%s", kind, err, out)
+			}
+		}
+		return
+	}
+	sources := map[string]string{
+		"tail": `
+def go(n: Int, acc: Int): Int = if n == 0 then acc else go(n - 1, acc + 1)
+def main(): Int = go(30000, 0)
+`,
+		"nontail": `
+def go(n: Int): Int = if n == 0 then 0 else 1 + go(n - 1)
+def main(): Int = go(5000)
+`,
+		"closure": `
+def go(n: Int): Int = if n == 0 then 0 else {
+  val f = (k: Int) => go(k) + 1
+  f(n - 1)
+}
+def main(): Int = go(5000)
+`,
+		"bounded": `
+def go(n: Int): Int = if n == 0 then 0 else 1 + go(n - 1)
+def main(): Int = go(32)
+`,
+	}
+	file, diags := parser.Parse(span.NewFile("calls.scala", sources[mode]))
+	if diags.HasErrors() {
+		t.Fatal(diags.Render())
+	}
+	info := check.Check([]*ast.File{file})
+	if info.Diags.HasErrors() {
+		t.Fatal(info.Diags.Render())
+	}
+	debug.SetTraceback("none")
+	debug.SetMaxStack(2 << 20)
+	got, _, err := Run(info)
+	if mode == "nontail" || mode == "closure" {
+		if err == nil {
+			t.Fatal("expected explicit evaluator resource error")
+		}
+		if !strings.Contains(err.Error(), "reference evaluator call depth exceeded") ||
+			!strings.Contains(err.Error(), "main") {
+			t.Fatalf("missing resource-bound trace: %v", err)
+		}
+		if mode == "closure" && !strings.Contains(err.Error(), "<lambda>") {
+			t.Fatal("lambda invocation missing from language trace")
+		}
+		return
+	}
+	want := "30000"
+	if mode == "bounded" {
+		want = "32"
+	}
+	if err != nil || got.String() != want {
+		t.Fatalf("got %s, err %v; want %s", got.String(), err, want)
+	}
+}
