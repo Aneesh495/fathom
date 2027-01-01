@@ -636,6 +636,62 @@ func (m *Machine) equal(a, b val) bool {
 }
 
 func (m *Machine) show(v val) string {
+	type action struct {
+		value val
+		text  string
+		leave int
+	}
+	var out strings.Builder
+	active := make(map[int]bool)
+	pending := []action{{value: v}}
+	for len(pending) > 0 {
+		n := len(pending) - 1
+		step := pending[n]
+		pending[n] = action{}
+		pending = pending[:n]
+		if step.leave != 0 {
+			delete(active, step.leave)
+			out.WriteByte(')')
+			continue
+		}
+		if step.text != "" {
+			out.WriteString(step.text)
+			continue
+		}
+		v := step.value
+		if v.tag != tObj {
+			out.WriteString(m.showAtom(v))
+			continue
+		}
+		o := m.obj(v.ref)
+		if o == nil || o.class <= 0 || o.class >= len(m.prog.Classes) {
+			out.WriteString(m.showAtom(v))
+			continue
+		}
+		cl := m.prog.Classes[o.class]
+		if cl == nil || cl.Sym == nil || !cl.Sym.Has(types.FlagCase) || cl.Sym.Kind != types.SymClass || len(o.fields) == 0 {
+			out.WriteString(m.showAtom(v))
+			continue
+		}
+		if active[v.ref] {
+			out.WriteString("<cycle>")
+			continue
+		}
+		active[v.ref] = true
+		out.WriteString(cl.Name)
+		out.WriteByte('(')
+		pending = append(pending, action{leave: v.ref})
+		for i := len(o.fields) - 1; i >= 0; i-- {
+			pending = append(pending, action{value: o.fields[i]})
+			if i > 0 {
+				pending = append(pending, action{text: ", "})
+			}
+		}
+	}
+	return out.String()
+}
+
+func (m *Machine) showAtom(v val) string {
 	switch v.tag {
 	case tUnit:
 		return "()"
@@ -667,20 +723,6 @@ func (m *Machine) show(v val) string {
 		}
 		if cl == nil {
 			return "null"
-		}
-		if cl.Sym != nil && cl.Sym.Has(types.FlagCase) && cl.Sym.Kind == types.SymClass && len(o.fields) > 0 {
-			// Kind class is 1. Print fields.
-			var b strings.Builder
-			b.WriteString(cl.Name)
-			b.WriteByte('(')
-			for i, f := range o.fields {
-				if i > 0 {
-					b.WriteString(", ")
-				}
-				b.WriteString(m.show(f))
-			}
-			b.WriteByte(')')
-			return b.String()
 		}
 		return cl.Name
 	default:

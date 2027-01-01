@@ -58,6 +58,53 @@ type Value struct {
 }
 
 func (v Value) String() string {
+	type action struct {
+		value Value
+		text  string
+		leave *Object
+	}
+	var out strings.Builder
+	active := make(map[*Object]bool)
+	pending := []action{{value: v}}
+	for len(pending) > 0 {
+		n := len(pending) - 1
+		step := pending[n]
+		pending[n] = action{}
+		pending = pending[:n]
+		if step.leave != nil {
+			delete(active, step.leave)
+			out.WriteByte(')')
+			continue
+		}
+		if step.text != "" {
+			out.WriteString(step.text)
+			continue
+		}
+		v := step.value
+		if v.Tag != VObj || v.Obj == nil || v.Obj.Class == nil ||
+			!v.Obj.Class.Has(types.FlagCase) || v.Obj.Class.Kind != types.SymClass || len(v.Obj.Fields) == 0 {
+			out.WriteString(v.atomString())
+			continue
+		}
+		if active[v.Obj] {
+			out.WriteString("<cycle>")
+			continue
+		}
+		active[v.Obj] = true
+		out.WriteString(v.Obj.Class.Name)
+		out.WriteByte('(')
+		pending = append(pending, action{leave: v.Obj})
+		for i := len(v.Obj.Fields) - 1; i >= 0; i-- {
+			pending = append(pending, action{value: v.Obj.Fields[i]})
+			if i > 0 {
+				pending = append(pending, action{text: ", "})
+			}
+		}
+	}
+	return out.String()
+}
+
+func (v Value) atomString() string {
 	switch v.Tag {
 	case VUnit:
 		return "()"
@@ -84,19 +131,6 @@ func (v Value) String() string {
 	case VObj:
 		if v.Obj == nil || v.Obj.Class == nil {
 			return "null"
-		}
-		if v.Obj.Class.Has(types.FlagCase) && v.Obj.Class.Kind == types.SymClass && len(v.Obj.Fields) > 0 {
-			var b strings.Builder
-			b.WriteString(v.Obj.Class.Name)
-			b.WriteByte('(')
-			for i, f := range v.Obj.Fields {
-				if i > 0 {
-					b.WriteString(", ")
-				}
-				b.WriteString(f.String())
-			}
-			b.WriteByte(')')
-			return b.String()
 		}
 		return v.Obj.Class.Name
 	default:
