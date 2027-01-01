@@ -30,14 +30,14 @@ jobs:
         run: go test -count=1 -v ./study/positive
       - name: Reproducible standalone positive study package
         run: bash study/positive/verify-package.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fathom-positive-study-source
           path: build/positive-study-source.tar.gz
           if-no-files-found: error
       - name: Reproducible full compiler source and relocated acceptance
         run: bash scripts/verify-compiler-package.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fathom-compiler-source
           path: build/fathom-compiler-source.tar.gz
