@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime/debug"
+	"strings"
 	"testing"
 
 	"github.com/Aneesh495/fathom/internal/ast"
@@ -161,4 +162,52 @@ def main(): Boolean = {
   a == b
 }
 `)
+}
+
+func TestCaseRenderingBoundedStack(t *testing.T) {
+	mode := os.Getenv("FATHOM_VM_SHOW_CHILD")
+	if mode == "" {
+		for _, kind := range []string{"deep", "cycle"} {
+			cmd := exec.Command(os.Args[0], "-test.run=^TestCaseRenderingBoundedStack$")
+			cmd.Env = append(os.Environ(), "FATHOM_VM_SHOW_CHILD="+kind, "GOTRACEBACK=none")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				if len(out) > 2048 {
+					out = out[:2048]
+				}
+				t.Errorf("%s VM rendering failed: %v\n%s", kind, err, out)
+			}
+		}
+		return
+	}
+	sym := &types.Symbol{Name: "Link", Kind: types.SymClass, Flags: types.FlagCase}
+	m := &Machine{prog: &compile.Program{Classes: []*compile.Class{{}, {ID: 1, Name: "Link", Sym: sym, NFields: 2}}}, heap: []*object{nil}}
+	node := func(a, b val) val {
+		ref := m.alloc(1, false, 0, nil)
+		m.heap[ref].fields[0], m.heap[ref].fields[1] = a, b
+		return val{tag: tObj, ref: ref}
+	}
+	if mode == "deep" {
+		v := val{tag: tNull}
+		for i := 0; i < 30000; i++ {
+			v = node(val{tag: tInt, i: 1}, v)
+		}
+		debug.SetTraceback("none")
+		debug.SetMaxStack(256 << 10)
+		got := m.show(v)
+		if len(got) != 270004 || strings.Count(got, "Link(") != 30000 || !strings.Contains(got, "null)") {
+			t.Fatal("deep rendering changed structure")
+		}
+	} else {
+		v := node(val{tag: tInt, i: 1}, val{})
+		m.heap[v.ref].fields[1] = v
+		debug.SetTraceback("none")
+		debug.SetMaxStack(256 << 10)
+		if m.show(v) != "Link(1, <cycle>)" {
+			t.Fatal("cycle rendering does not terminate with the cycle marker")
+		}
+		child := node(val{tag: tInt, i: 2}, val{tag: tNull})
+		if m.show(node(child, child)) != "Link(Link(2, null), Link(2, null))" {
+			t.Fatal("a shared acyclic child must render at each occurrence")
+		}
+	}
 }
