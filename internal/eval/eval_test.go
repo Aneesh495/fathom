@@ -1,6 +1,9 @@
 package eval
 
 import (
+	"os"
+	"os/exec"
+	"runtime/debug"
 	"strings"
 	"testing"
 
@@ -8,6 +11,7 @@ import (
 	"github.com/Aneesh495/fathom/internal/check"
 	"github.com/Aneesh495/fathom/internal/parser"
 	"github.com/Aneesh495/fathom/internal/span"
+	"github.com/Aneesh495/fathom/internal/types"
 )
 
 func runSrc(t *testing.T, src string) (Value, string) {
@@ -120,5 +124,42 @@ func TestDivZero(t *testing.T) {
 	_, _, err := Run(info)
 	if err == nil || !strings.Contains(err.Error(), "division by zero") {
 		t.Fatalf("err %v", err)
+	}
+}
+
+func TestCaseEqualityBoundedStack(t *testing.T) {
+	mode := os.Getenv("FATHOM_EVAL_EQUAL_CHILD")
+	if mode == "" {
+		for _, kind := range []string{"deep", "cycle"} {
+			cmd := exec.Command(os.Args[0], "-test.run=^TestCaseEqualityBoundedStack$")
+			cmd.Env = append(os.Environ(), "FATHOM_EVAL_EQUAL_CHILD="+kind, "GOTRACEBACK=none")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				if len(out) > 2048 { out = out[:2048] }
+				t.Errorf("%s evaluator equality failed: %v\n%s", kind, err, out)
+			}
+		}
+		return
+	}
+	class := &types.Symbol{Name: "Link", Kind: types.SymClass, Flags: types.FlagCase}
+	node := func(n int64, next Value) Value {
+		return Value{Tag: VObj, Obj: &Object{Class: class, Fields: []Value{integer(n), next}}}
+	}
+	if mode == "deep" {
+		a, b := Value{Tag: VNull}, Value{Tag: VNull}
+		different := node(-1, Value{Tag: VNull})
+		for i := int64(0); i < 30000; i++ {
+			a, b, different = node(i, a), node(i, b), node(i, different)
+		}
+		debug.SetTraceback("none")
+		debug.SetMaxStack(256 << 10)
+		if !equal(a, b) || equal(a, different) { t.Fatal("deep structural equality mismatch") }
+	} else {
+		a, b := node(1, Value{}), node(1, Value{})
+		a.Obj.Fields[1], b.Obj.Fields[1] = a, b
+		debug.SetTraceback("none")
+		debug.SetMaxStack(256 << 10)
+		if !equal(a, b) { t.Fatal("equal cycles differ") }
+		b.Obj.Fields[0] = integer(2)
+		if equal(a, b) { t.Fatal("different cycle labels were ignored") }
 	}
 }
