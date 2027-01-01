@@ -215,7 +215,7 @@ func TestCaseRenderingBoundedStack(t *testing.T) {
 func TestVMCallsDoNotConsumeHostStack(t *testing.T) {
 	mode := os.Getenv("FATHOM_VM_CALL_CHILD")
 	if mode == "" {
-		for _, kind := range []string{"direct", "virtual", "closure"} {
+		for _, kind := range []string{"direct", "virtual", "closure", "limit"} {
 			cmd := exec.Command(os.Args[0], "-test.run=^TestVMCallsDoNotConsumeHostStack$")
 			cmd.Env = append(os.Environ(), "FATHOM_VM_CALL_CHILD="+kind, "GOTRACEBACK=none")
 			if out, err := cmd.CombinedOutput(); err != nil {
@@ -231,6 +231,10 @@ func TestVMCallsDoNotConsumeHostStack(t *testing.T) {
 		"direct": `
 def go(n: Int): Int = if n == 0 then 0 else 1 + go(n - 1)
 def main(): Int = go(30000)
+`,
+		"limit": `
+def go(n: Int): Int = if n == 0 then 0 else 1 + go(n - 1)
+def main(): Int = go(100002)
 `,
 		"virtual": `
 class Counter(val base: Int) {
@@ -261,6 +265,12 @@ def main(): Int = go(10000)
 	debug.SetTraceback("none")
 	debug.SetMaxStack(256 << 10)
 	got, err := Run(prog)
+	if mode == "limit" {
+		if err == nil || !strings.Contains(err.Error(), "runtime error: stack overflow") || !strings.Contains(err.Error(), "\n  at main") {
+			t.Fatal("VM depth bound or language trace lost")
+		}
+		return
+	}
 	want := "30000"
 	if mode == "closure" {
 		want = "10000"
