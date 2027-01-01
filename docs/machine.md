@@ -25,3 +25,26 @@ Collection runs before an allocation once the allocation counter passes a thresh
 ## Agreement
 
 `examples/` is executed by the walker and by the machine. The test compares both the returned value and the text written by `println`. A jump that does not land on an instruction boundary is rejected before execution. `fathom dis` prints the functions if you want to see the encoding.
+
+
+## Structural equality on case-class graphs
+
+The interpreter and bytecode runtime compare primitive values as before and
+ordinary instances by identity. Distinct case-class instances of the same
+class compare corresponding fields. The comparison is now an explicit stack
+of value pairs, with an identity-pair set for already expanded objects.
+
+For a cyclic pair of case graphs, visiting a pair a second time does not
+prove the whole comparison equal: it only avoids re-expanding that pair.
+Every other reachable corresponding primitive, class, and field count must
+still match. This is structural equality of the graph unfoldings (a bounded
+finite bisimulation check), not equality of graph sharing patterns. Runtime
+cost is proportional to the compared pairs and their outgoing field pairs,
+which may exceed either individual graph size; host recursion is not used.
+
+The native tests create separate 30,000-node case-class chains, a mismatching
+tail, and cyclic objects in both execution engines, running subprocesses
+with a bounded host stack. Both old engines terminated on the deep and
+cyclic controls. The same language-level program is also compiled and
+executed by both backends. String rendering and method-call stack semantics
+are separate and are not claimed to be made iterative here.

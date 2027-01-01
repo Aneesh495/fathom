@@ -128,44 +128,66 @@ func asFloat(v Value) float64 {
 }
 
 func equal(a, b Value) bool {
-	if a.Tag != b.Tag {
-		return false
-	}
-	switch a.Tag {
-	case VUnit, VNull:
-		return true
-	case VBool:
-		return a.B == b.B
-	case VInt:
-		return a.I == b.I
-	case VFloat:
-		return a.F == b.F
-	case VChar:
-		return a.C == b.C
-	case VString:
-		return a.S == b.S
-	case VObj:
-		if a.Obj == nil || b.Obj == nil {
-			return a.Obj == b.Obj
-		}
-		if a.Obj == b.Obj {
-			return true
-		}
-		if a.Obj.Class != b.Obj.Class || !a.Obj.Class.Has(types.FlagCase) {
+	type pair struct{ a, b Value }
+	type objectPair struct{ a, b *Object }
+	pending := []pair{{a, b}}
+	seen := make(map[objectPair]bool)
+	for len(pending) > 0 {
+		n := len(pending) - 1
+		a, b := pending[n].a, pending[n].b
+		pending[n] = pair{}
+		pending = pending[:n]
+		if a.Tag != b.Tag {
 			return false
 		}
-		if len(a.Obj.Fields) != len(b.Obj.Fields) {
-			return false
-		}
-		for i := range a.Obj.Fields {
-			if !equal(a.Obj.Fields[i], b.Obj.Fields[i]) {
+		switch a.Tag {
+		case VUnit, VNull:
+		case VBool:
+			if a.B != b.B {
 				return false
 			}
+		case VInt:
+			if a.I != b.I {
+				return false
+			}
+		case VFloat:
+			if a.F != b.F {
+				return false
+			}
+		case VChar:
+			if a.C != b.C {
+				return false
+			}
+		case VString:
+			if a.S != b.S {
+				return false
+			}
+		case VObj:
+			if a.Obj == b.Obj {
+				continue
+			}
+			if a.Obj == nil || b.Obj == nil || a.Obj.Class != b.Obj.Class || !a.Obj.Class.Has(types.FlagCase) {
+				return false
+			}
+			if len(a.Obj.Fields) != len(b.Obj.Fields) {
+				return false
+			}
+			key := objectPair{a.Obj, b.Obj}
+			if seen[key] {
+				continue
+			}
+			// Equality of recursive case values is a bisimulation.
+			// Mark a pair before descending; every other reachable field
+			// must still be checked once.
+			seen[key] = true
+			for i := len(a.Obj.Fields) - 1; i >= 0; i-- {
+				pending = append(pending, pair{a.Obj.Fields[i], b.Obj.Fields[i]})
+			}
+		default:
+			return false
 		}
-		return true
-	default:
-		return false
 	}
+	return true
 }
 
 func ordered(op types.Builtin, a, b Value) bool {

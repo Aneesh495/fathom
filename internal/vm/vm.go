@@ -578,44 +578,61 @@ func compareOrdered[T int64 | float64](op bc.Op, a, b T) bool {
 }
 
 func (m *Machine) equal(a, b val) bool {
-	if a.tag != b.tag {
-		return false
-	}
-	switch a.tag {
-	case tUnit, tNull:
-		return true
-	case tBool:
-		return a.b == b.b
-	case tInt, tChar:
-		return a.i == b.i
-	case tFloat:
-		return a.f == b.f
-	case tString:
-		return a.s == b.s
-	case tObj:
-		if a.ref == b.ref {
-			return true
-		}
-		oa, ob := m.obj(a.ref), m.obj(b.ref)
-		if oa == nil || ob == nil || oa.class != ob.class {
+	type pair struct{ a, b val }
+	type objectPair struct{ a, b int }
+	pending := []pair{{a, b}}
+	seen := make(map[objectPair]bool)
+	for len(pending) > 0 {
+		n := len(pending) - 1
+		a, b := pending[n].a, pending[n].b
+		pending[n] = pair{}
+		pending = pending[:n]
+		if a.tag != b.tag {
 			return false
 		}
-		cl := m.prog.Classes[oa.class]
-		if cl == nil || cl.Sym == nil || !cl.Sym.Has(types.FlagCase) {
-			return false
-		}
-		if len(oa.fields) != len(ob.fields) {
-			return false
-		}
-		for i := range oa.fields {
-			if !m.equal(oa.fields[i], ob.fields[i]) {
+		switch a.tag {
+		case tUnit, tNull:
+		case tBool:
+			if a.b != b.b {
 				return false
 			}
+		case tInt, tChar:
+			if a.i != b.i {
+				return false
+			}
+		case tFloat:
+			if a.f != b.f {
+				return false
+			}
+		case tString:
+			if a.s != b.s {
+				return false
+			}
+		case tObj:
+			if a.ref == b.ref {
+				continue
+			}
+			oa, ob := m.obj(a.ref), m.obj(b.ref)
+			if oa == nil || ob == nil || oa.class != ob.class || oa.class <= 0 || oa.class >= len(m.prog.Classes) {
+				return false
+			}
+			cl := m.prog.Classes[oa.class]
+			if cl == nil || cl.Sym == nil || !cl.Sym.Has(types.FlagCase) || len(oa.fields) != len(ob.fields) {
+				return false
+			}
+			key := objectPair{a.ref, b.ref}
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			for i := len(oa.fields) - 1; i >= 0; i-- {
+				pending = append(pending, pair{oa.fields[i], ob.fields[i]})
+			}
+		default:
+			return false
 		}
-		return true
-	default:
-		return false
 	}
+	return true
 }
 
 func (m *Machine) show(v val) string {

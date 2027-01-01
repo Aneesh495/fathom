@@ -101,7 +101,9 @@ func TestCaseEqualityBoundedStack(t *testing.T) {
 			cmd := exec.Command(os.Args[0], "-test.run=^TestCaseEqualityBoundedStack$")
 			cmd.Env = append(os.Environ(), "FATHOM_VM_EQUAL_CHILD="+kind, "GOTRACEBACK=none")
 			if out, err := cmd.CombinedOutput(); err != nil {
-				if len(out) > 2048 { out = out[:2048] }
+				if len(out) > 2048 {
+					out = out[:2048]
+				}
 				t.Errorf("%s VM equality failed: %v\n%s", kind, err, out)
 			}
 		}
@@ -123,14 +125,40 @@ func TestCaseEqualityBoundedStack(t *testing.T) {
 		}
 		debug.SetTraceback("none")
 		debug.SetMaxStack(256 << 10)
-		if !m.equal(a, b) || m.equal(a, different) { t.Fatal("deep structural equality mismatch") }
+		if !m.equal(a, b) || m.equal(a, different) {
+			t.Fatal("deep structural equality mismatch")
+		}
 	} else {
 		a, b := node(1, val{}), node(1, val{})
 		m.heap[a.ref].fields[1], m.heap[b.ref].fields[1] = a, b
 		debug.SetTraceback("none")
 		debug.SetMaxStack(256 << 10)
-		if !m.equal(a, b) { t.Fatal("equal cycles differ") }
+		if !m.equal(a, b) {
+			t.Fatal("equal cycles differ")
+		}
 		m.heap[b.ref].fields[0] = val{tag: tInt, i: 2}
-		if m.equal(a, b) { t.Fatal("different cycle labels were ignored") }
+		if m.equal(a, b) {
+			t.Fatal("different cycle labels were ignored")
+		}
 	}
+}
+
+func TestVMAgreesStructuralCaseEquality(t *testing.T) {
+	agree(t, `
+enum Chain {
+  case End
+  case Link(value: Int, next: Chain)
+}
+def main(): Boolean = {
+  var a: Chain = End
+  var b: Chain = End
+  var i = 0
+  while i < 512 do {
+    a = Link(i, a)
+    b = Link(i, b)
+    i = i + 1
+  }
+  a == b
+}
+`)
 }

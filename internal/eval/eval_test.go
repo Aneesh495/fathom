@@ -134,7 +134,9 @@ func TestCaseEqualityBoundedStack(t *testing.T) {
 			cmd := exec.Command(os.Args[0], "-test.run=^TestCaseEqualityBoundedStack$")
 			cmd.Env = append(os.Environ(), "FATHOM_EVAL_EQUAL_CHILD="+kind, "GOTRACEBACK=none")
 			if out, err := cmd.CombinedOutput(); err != nil {
-				if len(out) > 2048 { out = out[:2048] }
+				if len(out) > 2048 {
+					out = out[:2048]
+				}
 				t.Errorf("%s evaluator equality failed: %v\n%s", kind, err, out)
 			}
 		}
@@ -152,14 +154,20 @@ func TestCaseEqualityBoundedStack(t *testing.T) {
 		}
 		debug.SetTraceback("none")
 		debug.SetMaxStack(256 << 10)
-		if !equal(a, b) || equal(a, different) { t.Fatal("deep structural equality mismatch") }
+		if !equal(a, b) || equal(a, different) {
+			t.Fatal("deep structural equality mismatch")
+		}
 	} else {
 		a, b := node(1, Value{}), node(1, Value{})
 		a.Obj.Fields[1], b.Obj.Fields[1] = a, b
 		debug.SetTraceback("none")
 		debug.SetMaxStack(256 << 10)
-		if !equal(a, b) { t.Fatal("equal cycles differ") }
+		if !equal(a, b) {
+			t.Fatal("equal cycles differ")
+		}
 		b.Obj.Fields[0] = integer(2)
-		if equal(a, b) { t.Fatal("different cycle labels were ignored") }
+		if equal(a, b) {
+			t.Fatal("different cycle labels were ignored")
+		}
 	}
 }
