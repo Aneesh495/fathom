@@ -1,6 +1,9 @@
 package vm
 
 import (
+	"os"
+	"os/exec"
+	"runtime/debug"
 	"testing"
 
 	"github.com/Aneesh495/fathom/internal/ast"
@@ -9,6 +12,7 @@ import (
 	"github.com/Aneesh495/fathom/internal/eval"
 	"github.com/Aneesh495/fathom/internal/parser"
 	"github.com/Aneesh495/fathom/internal/span"
+	"github.com/Aneesh495/fathom/internal/types"
 )
 
 func agree(t *testing.T, src string) {
@@ -86,6 +90,75 @@ enum List[+A] {
 def main(): Int = Cons(1, Cons(2, Nil)).map((x: Int) => x + 10) match {
   case Cons(h, _) => h
   case Nil => 0
+}
+`)
+}
+
+func TestCaseEqualityBoundedStack(t *testing.T) {
+	mode := os.Getenv("FATHOM_VM_EQUAL_CHILD")
+	if mode == "" {
+		for _, kind := range []string{"deep", "cycle"} {
+			cmd := exec.Command(os.Args[0], "-test.run=^TestCaseEqualityBoundedStack$")
+			cmd.Env = append(os.Environ(), "FATHOM_VM_EQUAL_CHILD="+kind, "GOTRACEBACK=none")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				if len(out) > 2048 {
+					out = out[:2048]
+				}
+				t.Errorf("%s VM equality failed: %v\n%s", kind, err, out)
+			}
+		}
+		return
+	}
+	sym := &types.Symbol{Name: "Link", Kind: types.SymClass, Flags: types.FlagCase}
+	m := &Machine{prog: &compile.Program{Classes: []*compile.Class{{}, {ID: 1, Name: "Link", Sym: sym, NFields: 2}}}, heap: []*object{nil}}
+	node := func(n int64, next val) val {
+		ref := m.alloc(1, false, 0, nil)
+		m.heap[ref].fields[0] = val{tag: tInt, i: n}
+		m.heap[ref].fields[1] = next
+		return val{tag: tObj, ref: ref}
+	}
+	if mode == "deep" {
+		a, b := val{tag: tNull}, val{tag: tNull}
+		different := node(-1, val{tag: tNull})
+		for i := int64(0); i < 30000; i++ {
+			a, b, different = node(i, a), node(i, b), node(i, different)
+		}
+		debug.SetTraceback("none")
+		debug.SetMaxStack(256 << 10)
+		if !m.equal(a, b) || m.equal(a, different) {
+			t.Fatal("deep structural equality mismatch")
+		}
+	} else {
+		a, b := node(1, val{}), node(1, val{})
+		m.heap[a.ref].fields[1], m.heap[b.ref].fields[1] = a, b
+		debug.SetTraceback("none")
+		debug.SetMaxStack(256 << 10)
+		if !m.equal(a, b) {
+			t.Fatal("equal cycles differ")
+		}
+		m.heap[b.ref].fields[0] = val{tag: tInt, i: 2}
+		if m.equal(a, b) {
+			t.Fatal("different cycle labels were ignored")
+		}
+	}
+}
+
+func TestVMAgreesStructuralCaseEquality(t *testing.T) {
+	agree(t, `
+enum Chain {
+  case End
+  case Link(value: Int, next: Chain)
+}
+def main(): Boolean = {
+  var a: Chain = End
+  var b: Chain = End
+  var i = 0
+  while i < 512 do {
+    a = Link(i, a)
+    b = Link(i, b)
+    i = i + 1
+  }
+  a == b
 }
 `)
 }
