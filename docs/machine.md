@@ -10,6 +10,14 @@ A closure records a function index and the captured values. `callclos` pops the 
 
 `return` yields the top of the callee's stack to the caller. `main` is an ordinary function. Its result is the program result.
 
+### Reference evaluator call boundary
+
+The tree-walking reference evaluator follows direct self-tail calls through parenthesized/ascribed expressions and conditional branches without a new host activation. Arguments are evaluated in the old environment and bound in a fresh local frame, preserving captured values. Virtual calls, contextual using parameters, closures, blocks and other tail-position forms are not generalized by this optimization.
+
+Non-tail method and lambda activations share an explicit 128-frame reference evaluator budget. Exceeding it returns a Fathom runtime resource error with the existing language call trace instead of exhausting the Go runtime stack. The compiled bytecode VM uses its independent explicit activation stack for much deeper non-tail execution. This is an intentional reference-engine resource boundary, not a language-wide recursion limit.
+
+Native subprocess tests run under a 2 MiB host stack: 30,000 direct tail steps complete; deep non-tail and closure recursion report the controlled diagnostic; a small recursive program still evaluates normally. This does not bound total evaluation steps, which can also be unbounded in loops.
+
 ## Objects
 
 `new` allocates a reference with the class's field count. Fields are laid out parent-first, then the class's own `val` and `var` members, excluding `this`. A constructor is `new`, then a `putfield` for each argument. Case objects and given instances are globals, allocated once when the machine starts.

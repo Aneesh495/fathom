@@ -7,6 +7,11 @@ import (
 	"github.com/Aneesh495/fathom/internal/types"
 )
 
+// The reference walker uses Go recursion for non-tail expressions. Keep its
+// explicit activation budget well below a host stack failure. The bytecode
+// VM has a separate, heap-backed activation stack.
+const referenceCallDepth = 128
+
 // Machine evaluates one typechecked program.
 type Machine struct {
 	info   *check.Info
@@ -625,6 +630,68 @@ func (m *Machine) interp(e *ast.InterpExpr) Value {
 	return str(string(b))
 }
 
+// directTail evaluates only structurally supported tail positions. A
+// direct, non-virtual self call with no contextual parameters is a bounce;
+// all other expressions retain the ordinary reference evaluator semantics.
+func (m *Machine) directTail(e ast.Expr, sym *types.Symbol) (Value, []Value, bool) {
+	for {
+		if m.err != nil || m.ret || e == nil {
+			return m.retVal, nil, false
+		}
+		switch node := e.(type) {
+		case *ast.ParenExpr:
+			e = node.X
+		case *ast.AscribeExpr:
+			e = node.X
+		case *ast.IfExpr:
+			c := m.expr(node.Cond)
+			if m.err != nil || m.ret {
+				return m.retVal, nil, false
+			}
+			if !c.Truth() && c.Tag != VBool {
+				return m.fail("condition is not a boolean"), nil, false
+			}
+			if c.Truth() {
+				e = node.Then
+			} else if node.Else != nil {
+				e = node.Else
+			} else {
+				return unit(), nil, false
+			}
+		case *ast.ApplyExpr:
+			id, direct := node.Fun.(*ast.Ident)
+			if direct && m.info.Syms[id] == sym &&
+				(sym.Owner == nil || (!sym.Owner.IsClassLike() && sym.Owner.Kind != types.SymTerm)) &&
+				len(m.info.Evidence[node]) == 0 {
+				eligible := true
+				for _, list := range sym.Lists {
+					if list.Using {
+						eligible = false
+					}
+				}
+				if eligible {
+					args := m.args(node.Args)
+					if m.err != nil || m.ret {
+						return m.retVal, nil, false
+					}
+					return Value{}, args, true
+				}
+			}
+			return m.expr(e), nil, false
+		default:
+			return m.expr(e), nil, false
+		}
+	}
+}
+
+func (m *Machine) callBudgetAvailable() bool {
+	if m.depth >= referenceCallDepth {
+		m.fail("reference evaluator call depth exceeded; use the bytecode VM for deeper non-tail calls")
+		return false
+	}
+	return true
+}
+
 func (m *Machine) callVal(fun Value, args []Value, evidence []*types.Symbol) Value {
 	if fun.Tag != VFun || fun.Fun == nil {
 		return m.fail("call of non-function")
@@ -640,6 +707,9 @@ func (m *Machine) callVal(fun Value, args []Value, evidence []*types.Symbol) Val
 	if f.Lam == nil {
 		return m.fail("empty function")
 	}
+	if !m.callBudgetAvailable() {
+		return Value{}
+	}
 	frame := newEnv(f.Env)
 	for i, p := range f.Params {
 		if p != nil && i < len(args) {
@@ -650,10 +720,14 @@ func (m *Machine) callVal(fun Value, args []Value, evidence []*types.Symbol) Val
 	savedRet, savedVal := m.ret, m.retVal
 	m.env = frame
 	m.ret = false
+	m.stack = append(m.stack, "<lambda>")
+	m.depth++
 	v := m.expr(f.Lam.Body)
 	if m.ret {
 		v = m.retVal
 	}
+	m.depth--
+	m.stack = m.stack[:len(m.stack)-1]
 	m.ret = savedRet
 	m.retVal = savedVal
 	m.env = saved
@@ -681,9 +755,6 @@ func (m *Machine) callSym(sym *types.Symbol, recv Value, args []Value, evidence 
 	if sym == nil {
 		return m.fail("missing method")
 	}
-	if m.depth > 100000 {
-		return m.fail("stack overflow")
-	}
 	sym = m.resolveMethod(sym, recv)
 	if sym.Builtin != types.BuiltinNone {
 		return m.builtin(sym.Builtin, recv, args)
@@ -691,6 +762,9 @@ func (m *Machine) callSym(sym *types.Symbol, recv Value, args []Value, evidence 
 	def, _ := sym.AST.(*ast.DefDecl)
 	if def == nil || def.Body == nil {
 		return m.fail(sym.Name + " has no body")
+	}
+	if !m.callBudgetAvailable() {
+		return Value{}
 	}
 	frame := newEnv(nil)
 	if sym.Owner == nil || !sym.Owner.IsClassLike() {
@@ -732,7 +806,23 @@ func (m *Machine) callSym(sym *types.Symbol, recv Value, args []Value, evidence 
 	m.ret = false
 	m.stack = append(m.stack, sym.Name)
 	m.depth++
-	v := m.expr(def.Body)
+	v, next, bounce := m.directTail(def.Body, sym)
+	for bounce && m.err == nil && !m.ret {
+		// Fresh locals preserve references captured by earlier iterations;
+		// the closure parent is unchanged and arguments were evaluated first.
+		frame = newEnv(frame.parent)
+		ai := 0
+		for _, list := range sym.Lists {
+			for _, param := range list.Params {
+				if ai < len(next) {
+					frame.set(param, next[ai])
+				}
+				ai++
+			}
+		}
+		m.env = frame
+		v, next, bounce = m.directTail(def.Body, sym)
+	}
 	if m.ret {
 		v = m.retVal
 	}
