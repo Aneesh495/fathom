@@ -211,3 +211,71 @@ func TestCaseRenderingBoundedStack(t *testing.T) {
 		}
 	}
 }
+
+func TestVMCallsDoNotConsumeHostStack(t *testing.T) {
+	mode := os.Getenv("FATHOM_VM_CALL_CHILD")
+	if mode == "" {
+		for _, kind := range []string{"direct", "virtual", "closure", "limit"} {
+			cmd := exec.Command(os.Args[0], "-test.run=^TestVMCallsDoNotConsumeHostStack$")
+			cmd.Env = append(os.Environ(), "FATHOM_VM_CALL_CHILD="+kind, "GOTRACEBACK=none")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				if len(out) > 2048 {
+					out = out[:2048]
+				}
+				t.Errorf("%s VM call failed: %v\n%s", kind, err, out)
+			}
+		}
+		return
+	}
+	sources := map[string]string{
+		"direct": `
+def go(n: Int): Int = if n == 0 then 0 else 1 + go(n - 1)
+def main(): Int = go(30000)
+`,
+		"limit": `
+def go(n: Int): Int = if n == 0 then 0 else 1 + go(n - 1)
+def main(): Int = go(100002)
+`,
+		"virtual": `
+class Counter(val base: Int) {
+  def go(n: Int): Int = if n == 0 then base else 1 + this.go(n - 1)
+}
+def main(): Int = Counter(0).go(30000)
+`,
+		"closure": `
+def go(n: Int): Int = if n == 0 then 0 else {
+  val f = (k: Int) => go(k) + (if n > 0 then 1 else 0)
+  f(n - 1)
+}
+def main(): Int = go(10000)
+`,
+	}
+	file, diags := parser.Parse(span.NewFile("calls.scala", sources[mode]))
+	if diags.HasErrors() {
+		t.Fatalf("parse: %s", diags.Render())
+	}
+	info := check.Check([]*ast.File{file})
+	if info.Diags.HasErrors() {
+		t.Fatalf("check: %s", info.Diags.Render())
+	}
+	prog, err := compile.Compile(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	debug.SetTraceback("none")
+	debug.SetMaxStack(256 << 10)
+	got, err := Run(prog)
+	if mode == "limit" {
+		if err == nil || !strings.Contains(err.Error(), "runtime error: stack overflow") || !strings.Contains(err.Error(), "\n  at main") {
+			t.Fatal("VM depth bound or language trace lost")
+		}
+		return
+	}
+	want := "30000"
+	if mode == "closure" {
+		want = "10000"
+	}
+	if err != nil || got.Value != want {
+		t.Fatalf("got %q, err %v; want %s", got.Value, err, want)
+	}
+}

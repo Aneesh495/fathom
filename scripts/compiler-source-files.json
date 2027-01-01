@@ -56,6 +56,10 @@
     "mode": "100644"
   },
   {
+    "path": "docs/explicit-vm-activation-stack.md",
+    "mode": "100644"
+  },
+  {
     "path": "docs/iterative-gc.md",
     "mode": "100644"
   },

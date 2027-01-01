@@ -91,7 +91,6 @@ type Machine struct {
 	callStack []string
 	allocs    int
 	nextGC    int
-	depth     int
 	frames    []*frame
 	fault     error
 }
@@ -161,27 +160,46 @@ func (m *Machine) maybeGC() {
 	}
 }
 
-func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
+// pushFrame creates a Fathom activation without consuming the Go call stack.
+// Every suspended caller remains in m.frames and is therefore visible to GC.
+func (m *Machine) pushFrame(fn *compile.Func, args []val) error {
 	if fn == nil {
-		return val{}, fmt.Errorf("nil function")
+		return m.error("nil function")
 	}
-	if m.depth > 100000 {
-		return val{}, m.error("stack overflow")
+	if len(m.frames) > 100000 {
+		return m.error("stack overflow")
 	}
 	locals := make([]val, fn.Locals)
 	for i := 0; i < len(args) && i < len(locals); i++ {
 		locals[i] = args[i]
 	}
-	fr := &frame{fn: fn, locals: locals}
-	m.frames = append(m.frames, fr)
-	m.depth++
+	m.frames = append(m.frames, &frame{fn: fn, locals: locals})
 	m.callStack = append(m.callStack, fn.Name)
+	return nil
+}
+
+func (m *Machine) popFrame() {
+	last := len(m.frames) - 1
+	m.frames[last] = nil
+	m.frames = m.frames[:last]
+	m.callStack[last] = ""
+	m.callStack = m.callStack[:last]
+}
+
+func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
+	base := len(m.frames)
+	if err := m.pushFrame(fn, args); err != nil {
+		return val{}, err
+	}
 	defer func() {
-		m.depth--
-		m.frames = m.frames[:len(m.frames)-1]
-		m.callStack = m.callStack[:len(m.callStack)-1]
+		// Preserve the active language stack until an error has been formatted.
+		for len(m.frames) > base {
+			m.popFrame()
+		}
 	}()
 	for {
+		fr := m.frames[len(m.frames)-1]
+		fn := fr.fn
 		if fr.pc < 0 || fr.pc >= len(fn.Code) {
 			return val{}, m.error("pc out of range")
 		}
@@ -192,10 +210,15 @@ func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
 		fr.pc = in.Next
 		switch in.Op {
 		case bc.OpHalt, bc.OpReturn:
-			if len(fr.stack) == 0 {
-				return val{tag: tUnit}, nil
+			result := val{tag: tUnit}
+			if len(fr.stack) != 0 {
+				result = fr.stack[len(fr.stack)-1]
 			}
-			return fr.stack[len(fr.stack)-1], nil
+			m.popFrame()
+			if len(m.frames) == base {
+				return result, nil
+			}
+			m.frames[len(m.frames)-1].push(result)
 		case bc.OpNop:
 		case bc.OpConst:
 			fr.push(m.constVal(fn, in.A))
@@ -293,11 +316,9 @@ func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
 		case bc.OpCall:
 			args := fr.popN(in.B)
 			callee := m.prog.Funcs[in.A]
-			v, err := m.call(callee, args)
-			if err != nil {
+			if err := m.pushFrame(callee, args); err != nil {
 				return val{}, err
 			}
-			fr.push(v)
 		case bc.OpCallVirt:
 			name := ""
 			if in.A >= 0 && in.A < len(fn.Consts) {
@@ -349,11 +370,9 @@ func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
 			if id < 0 {
 				return val{}, m.error("missing method " + name)
 			}
-			v, err := m.call(m.prog.Funcs[id], args)
-			if err != nil {
+			if err := m.pushFrame(m.prog.Funcs[id], args); err != nil {
 				return val{}, err
 			}
-			fr.push(v)
 		case bc.OpCallClos:
 			args := fr.popN(in.A)
 			clos := fr.pop()
@@ -364,11 +383,9 @@ func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
 			full := make([]val, 0, len(args)+len(o.caps))
 			full = append(full, args...)
 			full = append(full, o.caps...)
-			v, err := m.call(m.prog.Funcs[o.fn], full)
-			if err != nil {
+			if err := m.pushFrame(m.prog.Funcs[o.fn], full); err != nil {
 				return val{}, err
 			}
-			fr.push(v)
 		case bc.OpClosure:
 			m.maybeGC()
 			n := in.B
