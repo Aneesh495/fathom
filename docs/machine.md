@@ -48,3 +48,22 @@ with a bounded host stack. Both old engines terminated on the deep and
 cyclic controls. The same language-level program is also compiled and
 executed by both backends. String rendering and method-call stack semantics
 are separate and are not claimed to be made iterative here.
+
+
+## Displaying recursive case values
+
+Case values are rendered by an explicit depth-first sequence of actions:
+emit a class prefix, visit fields in declaration order, emit delimiters, and
+leave the object. The active-path set detects an ancestor back edge and emits
+`<cycle>` instead of recurring forever. It is not the equality algorithm's
+global set of compared pairs. A shared but non-ancestor object is rendered in
+each occurrence exactly as before; primitive and ordinary-instance display
+also retain their previous formats.
+
+The running time is proportional to the emitted unfolding (so a heavily
+shared acyclic graph can still have large output), and the worklist and active
+path replace host recursion. Native child processes check a 30,000-node
+chain with exactly 270,004 characters, a self-cycle marker, and repeated
+rendering of a shared acyclic child, in both interpreter and VM. The old
+engines exhausted the host stack on both deep and cyclic display. This does
+not alter case-value equality or method-call semantics.

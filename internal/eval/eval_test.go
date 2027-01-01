@@ -171,3 +171,48 @@ func TestCaseEqualityBoundedStack(t *testing.T) {
 		}
 	}
 }
+
+func TestCaseRenderingBoundedStack(t *testing.T) {
+	mode := os.Getenv("FATHOM_EVAL_SHOW_CHILD")
+	if mode == "" {
+		for _, kind := range []string{"deep", "cycle"} {
+			cmd := exec.Command(os.Args[0], "-test.run=^TestCaseRenderingBoundedStack$")
+			cmd.Env = append(os.Environ(), "FATHOM_EVAL_SHOW_CHILD="+kind, "GOTRACEBACK=none")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				if len(out) > 2048 {
+					out = out[:2048]
+				}
+				t.Errorf("%s evaluator rendering failed: %v\n%s", kind, err, out)
+			}
+		}
+		return
+	}
+	class := &types.Symbol{Name: "Link", Kind: types.SymClass, Flags: types.FlagCase}
+	node := func(a, b Value) Value {
+		return Value{Tag: VObj, Obj: &Object{Class: class, Fields: []Value{a, b}}}
+	}
+	if mode == "deep" {
+		v := Value{Tag: VNull}
+		for i := 0; i < 30000; i++ {
+			v = node(integer(1), v)
+		}
+		debug.SetTraceback("none")
+		debug.SetMaxStack(256 << 10)
+		got := v.String()
+		if len(got) != 270004 || strings.Count(got, "Link(") != 30000 || !strings.Contains(got, "null)") {
+			t.Fatal("deep rendering changed structure")
+		}
+	} else {
+		v := node(integer(1), Value{})
+		v.Obj.Fields[1] = v
+		debug.SetTraceback("none")
+		debug.SetMaxStack(256 << 10)
+		if v.String() != "Link(1, <cycle>)" {
+			t.Fatal("cycle rendering does not terminate with the cycle marker")
+		}
+		child := node(integer(2), Value{Tag: VNull})
+		if node(child, child).String() != "Link(Link(2, null), Link(2, null))" {
+			t.Fatal("a shared acyclic child must render at each occurrence")
+		}
+	}
+}
