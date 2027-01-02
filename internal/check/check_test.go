@@ -418,3 +418,22 @@ func TestBooleanPatternCoverageComposes(t *testing.T) {
 		}
 	}
 }
+
+func TestSealedPayloadCoverage(t *testing.T) {
+	for _, tc := range []struct{ name, source string }{
+		{"integer literal", "enum Choice { case Empty; case Item(n: Int) }\ndef f(x: Choice): Int = x match { case Empty => 1; case Item(0) => 2 }\n"},
+		{"duplicate boolean", "enum Choice { case Empty; case Item(b: Boolean) }\ndef f(x: Choice): Int = x match { case Empty => 1; case Item(true) => 2; case Item(true) => 3 }\n"},
+		{"guarded boolean", "enum Choice { case Empty; case Item(b: Boolean) }\ndef f(x: Choice): Int = x match { case Empty => 1; case Item(true) => 2; case Item(false) if false => 3 }\n"},
+		{"incomplete product", "enum Choice { case Empty; case Item(a: Boolean, b: Boolean) }\ndef f(x: Choice): Int = x match { case Empty => 1; case Item(true, _) => 2; case Item(false, true) => 3 }\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			info := checkSrc(t, tc.source)
+			if !info.Diags.ByMessage("missing: Item") {
+				t.Errorf("expected uncovered Item payload, got %s", info.Diags.Render())
+			}
+		})
+	}
+	mustCheck(t, "enum Choice { case Empty; case Item(n: Int) }\ndef f(x: Choice): Int = x match { case Empty => 1; case Item(_) => 2 }\n")
+	mustCheck(t, "enum Choice { case Empty; case Item(b: Boolean) }\ndef f(x: Choice): Int = x match { case Empty => 1; case Item(true) => 2; case Item(false) => 3 }\n")
+	mustCheck(t, "enum Choice { case Empty; case Item(a: Boolean, b: Boolean) }\ndef f(x: Choice): Int = x match { case Empty => 1; case Item(true, _) => 2; case Item(false, true) => 3; case Item(false, false) => 4 }\n")
+}
