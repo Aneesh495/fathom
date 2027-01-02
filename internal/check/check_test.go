@@ -501,3 +501,20 @@ func TestExpectedLambdaArgumentTypes(t *testing.T) {
 		}
 	}
 }
+
+func TestLambdaCannotInhabitNonFunctionType(t *testing.T) {
+	for _, src := range []string{
+		"val n: Int = (x: Int) => x\n",
+		"def bad(): Int = (x: Int) => x\n",
+		"def bad(): Int = { val f: Int => Int = x => x; (y: Int) => y }\n",
+		"val f: Int => Int = (x: Int) => (y: Int) => y\n",
+		"def apply(f: Int => Int): Int = f(2)\ndef bad(): Int = apply(x => (y: Int) => y)\n",
+	} {
+		info := checkSrc(t, src)
+		if !info.Diags.ByMessage("type mismatch") {
+			t.Errorf("expected nonfunction mismatch: %s\n%s", src, info.Diags.Render())
+		}
+	}
+	mustCheck(t, "val f: Any = (x: Int) => x\n")
+	mustCheck(t, "val f: Int => Int = x => x\n")
+}
