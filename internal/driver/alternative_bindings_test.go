@@ -46,3 +46,44 @@ func TestBindingsOutsideAlternativeRemainAvailableOnBothEngines(t *testing.T) {
 		}
 	}
 }
+
+func TestDuplicatePatternBindingsRejected(t *testing.T) {
+	for _, src := range []string{
+		"def main(): Int = (1, 2) match { case (x, x) => x }",
+		"def main(): Int = (1, (2, 3)) match { case (x, (_, x)) => x }",
+		"def main(): Int = (1, 2) match { case (x, x: Int) => x; case _ => 0 }",
+		"def main(): Int = (1, 2) match { case x @ (x, _) => 1 }",
+		"enum Choice { case Item(a: Int, b: Int) }\ndef f(c: Choice): Int = c match { case Item(x, x) => x }",
+	} {
+		_, diags, err := Load([]Source{{Name: "duplicate.scala", Text: src}})
+		if err == nil || !strings.Contains(diags.Render(), "duplicate pattern binding: x") {
+			t.Errorf("expected duplicate binding diagnostic: %s; got %v\n%s", src, err, diags.Render())
+		}
+	}
+}
+
+func TestCaseBindingsHaveIndependentScopes(t *testing.T) {
+	for _, tt := range []struct {
+		src, value string
+	}{
+		{"def main(): Int = { val x = 99; (1, 2) match { case (x, y) => x + y } }", "3"},
+		{"def main(): Int = (1, 2) match { case (x, y) if x == y => 0; case (x, y) => y }", "2"},
+		{"def main(): Int = (1, (2, 3)) match { case (x, (_, y)) => x + y }", "4"},
+		{"def main(): Int = (1, 2) match { case (_, _) => 7 }", "7"},
+	} {
+		info, diags, err := Load([]Source{{Name: "independent.scala", Text: tt.src}})
+		if err != nil {
+			t.Errorf("load %s: %v\n%s", tt.src, err, diags.Render())
+			continue
+		}
+		compiled, vmErr := Compile(info)
+		reference, evalErr := Eval(info)
+		if vmErr != nil || evalErr != nil {
+			t.Errorf("%s: VM %v, eval %v", tt.src, vmErr, evalErr)
+			continue
+		}
+		if compiled.Value != tt.value || reference.Value != tt.value {
+			t.Errorf("%s: VM %q, eval %q, want %q", tt.src, compiled.Value, reference.Value, tt.value)
+		}
+	}
+}
