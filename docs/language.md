@@ -58,7 +58,7 @@ T#A
 
 ## Patterns
 
-A lowercase name is a binder. An uppercase name or a dotted path is a constructor or a stable name. Literals, tuples, typed patterns, alternatives, and `name @ pattern` are accepted. A `match` on a sealed type or on `Boolean` must cover every case, unless a wildcard or a variable is present. Guards are not considered covering.
+A lowercase name is a binder. An uppercase name or a dotted path is a constructor or a stable name. Literals, tuples, typed patterns, alternatives, and `name @ pattern` are accepted. Alternative branches cannot introduce case variables; bind around the entire alternative instead, as in `x @ (true | false)`. A `match` on a sealed type or on `Boolean` must cover every case, unless a wildcard or a variable is present. Guards are not considered covering.
 
 ## Numeric tower
 

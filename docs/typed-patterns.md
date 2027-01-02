@@ -17,3 +17,16 @@ The shape traversal itself has a 128-node budget and bounded nesting depth; a sh
 ## Nullable tuple destructuring
 
 A reference tuple can contain null or itself be null. At runtime, a tuple pattern must discriminate the object before reading its fields; failure of that test branches to the next case, rather than raising a field-access error in the VM. This applies recursively to nested tuple patterns and constructor payloads. The regression suite compares the reference evaluator and compiled execution with independent numeric results for null and non-null values. This corrects runtime fallthrough, rather than changing the existing static sealed-match coverage convention.
+
+## Binding scope under alternatives
+
+A case variable must be assigned on every path that enters the case body or
+guard. Alternatives are Scala-style tests, not independent local declarations:
+a name introduced inside an alternative would otherwise have a symbol that
+exists only on one matching path. The checker rejects branch-local binders
+(including nested tuple, constructor, and typed patterns) before evaluation or
+bytecode compilation. A binder around the entire alternative, such as
+`x @ (true | false)`, is available on either path, as is a binder in a sibling
+tuple field. Alternatives without binders still contribute their union to
+coverage. Both engines are checked against independent concrete results for
+the permitted forms; invalid forms must fail during checking.
