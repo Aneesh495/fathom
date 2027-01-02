@@ -460,3 +460,67 @@ def main(): Int = f(Item(0))*10 + f(Item(9))
 		})
 	}
 }
+
+func TestNullableTuplePatternFallsThrough(t *testing.T) {
+	for _, tc := range []struct{ name, src, want string }{
+		{"pair", `
+def f(x: (Int, Int)): Int = x match {
+ case (a, b) => a+b
+ case _ => 9
+}
+def main(): Int = f(null)*10 + f((2,3))
+`, "95"},
+		{"triple", `
+def f(x: (Int, Int, Int)): Int = x match {
+ case (a,b,c) => a+b+c
+ case _ => 9
+}
+def main(): Int = f(null)*10 + f((1,2,3))
+`, "96"},
+		{"quadruple", `
+def f(x: (Int, Int, Int, Int)): Int = x match {
+ case (a,b,c,d) => a+b+c+d
+ case _ => 9
+}
+def main(): Int = f(null)*100 + f((1,2,3,4))
+`, "910"},
+		{"nested", `
+def f(x: (Int, (Int, Int))): Int = x match {
+ case (a, (b,c)) => a+b+c
+ case _ => 9
+}
+def main(): Int = f((1,null))*10 + f((1,(2,3)))
+`, "96"},
+		{"constructor payload", `
+enum Choice { case Item(value: (Int, Int)) }
+def f(x: Choice): Int = x match {
+ case Item((a,b)) => a+b
+ case Item(_) => 9
+}
+def main(): Int = f(Item(null))*10 + f(Item((2,3)))
+`, "95"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, diags := parser.Parse(span.NewFile("nullable.scala", tc.src))
+			if diags.HasErrors() {
+				t.Fatal(diags.Render())
+			}
+			info := check.Check([]*ast.File{file})
+			if info.Diags.HasErrors() {
+				t.Fatal(info.Diags.Render())
+			}
+			value, _, err := eval.Run(info)
+			if err != nil || value.String() != tc.want {
+				t.Errorf("reference: %s %v want %s", value.String(), err, tc.want)
+			}
+			prog, err := compile.Compile(info)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := Run(prog)
+			if err != nil || got.Value != tc.want {
+				t.Errorf("VM: %s %v want %s", got.Value, err, tc.want)
+			}
+		})
+	}
+}
