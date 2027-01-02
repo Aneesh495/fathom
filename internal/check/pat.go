@@ -285,17 +285,10 @@ func (ck *Checker) checkExhaustive(e *ast.MatchExpr, scrut *types.Type) {
 	if scrut.Kind != types.TyNamed || scrut.Sym == nil || !scrut.Sym.Has(types.FlagSealed) {
 		return
 	}
-	covered := map[*types.Symbol]bool{}
-	for _, c := range e.Cases {
-		if c.Guard != nil {
-			continue
-		}
-		ck.noteCovered(c.Pat, covered)
-	}
 	var missing []string
 	seenMiss := map[string]bool{}
 	for _, sub := range directSubs(scrut.Sym) {
-		if covered[sub] || seenMiss[sub.Name] {
+		if ck.sealedCaseCovered(e.Cases, sub, scrut) || seenMiss[sub.Name] {
 			continue
 		}
 		seenMiss[sub.Name] = true
@@ -342,21 +335,136 @@ func isIrrefutable(p ast.Pattern) bool {
 	}
 }
 
-func (ck *Checker) noteCovered(p ast.Pattern, covered map[*types.Symbol]bool) {
-	switch p := p.(type) {
-	case *ast.CtorPat:
-		if s := ck.syms[p]; s != nil {
-			covered[s] = true
-		}
-	case *ast.AltPat:
-		for _, a := range p.Pats {
-			ck.noteCovered(a, covered)
-		}
-	case *ast.BindPat:
-		if p.Pat != nil {
-			ck.noteCovered(p.Pat, covered)
+// A bounded Boolean product tracks coverage per constructor, not just
+// the constructor tag. Other payload domains stay abstract: only patterns
+// proven universal for that field cover its cell.
+type coverageShape struct {
+	typ      *types.Type
+	boolean  bool
+	children []coverageShape
+	bits     int
+}
+
+const maxCoverageBits = 8
+
+func (ck *Checker) fieldCoverageShape(t *types.Type, depth int) coverageShape {
+	t = types.Repr(t)
+	shape := coverageShape{typ: t}
+	if t == nil || t.IsError() || depth > 16 {
+		return shape
+	}
+	if t == ck.Ctx.BooleanType() || (t.Kind == types.TyNamed && t.Sym == ck.Ctx.Boolean) {
+		shape.boolean, shape.bits = true, 1
+		return shape
+	}
+	if t.Kind == types.TyNamed && (t.Sym == ck.Ctx.Tuple2 || t.Sym == ck.Ctx.Tuple3 || t.Sym == ck.Ctx.Tuple4) {
+		for _, arg := range t.Args {
+			child := ck.fieldCoverageShape(arg, depth+1)
+			shape.children = append(shape.children, child)
+			shape.bits += child.bits
 		}
 	}
+	return shape
+}
+
+func (ck *Checker) sealedCaseCovered(cases []*ast.CaseClause, sym *types.Symbol, scrut *types.Type) bool {
+	sub := ck.caseSubst(sym, scrut)
+	fields := make([]coverageShape, len(sym.Ctor))
+	bits := 0
+	for i, field := range sym.Ctor {
+		fields[i] = ck.fieldCoverageShape(substSymType(ck.Ctx, field.Type, sub), 0)
+		bits += fields[i].bits
+	}
+	if bits > maxCoverageBits {
+		// Large products still accept a single universal pattern. Do not
+		// enumerate an unbounded input program or certify partial coverage.
+		return ck.coveredCell(cases, sym, fields, -1)
+	}
+	for cell := 0; cell < 1<<bits; cell++ {
+		if !ck.coveredCell(cases, sym, fields, cell) {
+			return false
+		}
+	}
+	return true
+}
+
+func (ck *Checker) coveredCell(cases []*ast.CaseClause, sym *types.Symbol, fields []coverageShape, cell int) bool {
+	for _, c := range cases {
+		if c.Guard == nil && ck.constructorCoversCell(c.Pat, sym, fields, cell) {
+			return true
+		}
+	}
+	return false
+}
+
+func (ck *Checker) constructorCoversCell(p ast.Pattern, sym *types.Symbol, fields []coverageShape, cell int) bool {
+	switch p := p.(type) {
+	case *ast.WildPat:
+		return true
+	case *ast.BindPat:
+		return p.Pat == nil || ck.constructorCoversCell(p.Pat, sym, fields, cell)
+	case *ast.AltPat:
+		for _, alt := range p.Pats {
+			if ck.constructorCoversCell(alt, sym, fields, cell) {
+				return true
+			}
+		}
+	case *ast.CtorPat:
+		if ck.syms[p] != sym || len(p.Pats) != len(fields) {
+			return false
+		}
+		offset := 0
+		for i, field := range fields {
+			if !ck.payloadCoversCell(p.Pats[i], field, cell, offset) {
+				return false
+			}
+			offset += field.bits
+		}
+		return true
+	}
+	return false
+}
+
+func (ck *Checker) payloadCoversCell(p ast.Pattern, field coverageShape, cell, offset int) bool {
+	if isIrrefutable(p) {
+		return true
+	}
+	switch p := p.(type) {
+	case *ast.BindPat:
+		return ck.payloadCoversCell(p.Pat, field, cell, offset)
+	case *ast.AltPat:
+		if field.boolean && cell < 0 && booleanCoverage(p) == 3 {
+			return true
+		}
+		for _, alt := range p.Pats {
+			if ck.payloadCoversCell(alt, field, cell, offset) {
+				return true
+			}
+		}
+	case *ast.TypedPat:
+		// Only a cached, statically entailed non-null annotation is
+		// universal; a nominal runtime test might otherwise reject null.
+		pt := ck.types[p.Type]
+		return field.typ != nil && pt != nil && !field.typ.IsError() && !pt.IsError() &&
+			ck.Ctx.Subtype(field.typ, pt) && !ck.Ctx.Subtype(ck.Ctx.NullType(), field.typ) &&
+			ck.payloadCoversCell(p.Pat, field, cell, offset)
+	case *ast.LitPat:
+		if field.boolean && cell >= 0 {
+			want := uint8(1 << ((cell >> offset) & 1))
+			return booleanCoverage(p)&want != 0
+		}
+	case *ast.TuplePat:
+		if len(field.children) == len(p.Pats) {
+			for i, child := range field.children {
+				if !ck.payloadCoversCell(p.Pats[i], child, cell, offset) {
+					return false
+				}
+				offset += child.bits
+			}
+			return true
+		}
+	}
+	return false
 }
 
 // Boolean coverage is the union of the finite values matched by
