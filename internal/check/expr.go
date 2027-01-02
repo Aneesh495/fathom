@@ -591,12 +591,29 @@ func (ck *Checker) applySymbol(sp span.Span, method *types.Symbol, recv *types.T
 			ck.errorf(method.Span, "%s expects %d argument(s), found %d", method.Name, len(list.Params), len(args))
 			return ck.Ctx.Error
 		}
-		for i, a := range args {
+		// A missing lambda parameter type may depend on a later ordinary
+		// value argument. Defer only lambdas whose expected input is still
+		// an unresolved inference variable; annotated and already-shaped
+		// arguments retain their original inference order.
+		var deferred []int
+		checkArg := func(i int) {
+			a := args[i]
 			want := substSymType(ck.Ctx, list.Params[i].Type, subst)
 			got := ck.synthArgument(a, want)
 			if want != nil && !ck.Ctx.Constrain(got, want) && !ck.Ctx.Subtype(got, types.Repr(want)) {
 				ck.mismatch(a.Span(), got, types.Repr(want))
 			}
+		}
+		for i, a := range args {
+			want := substSymType(ck.Ctx, list.Params[i].Type, subst)
+			if ck.needsLaterLambdaInput(a, want) {
+				deferred = append(deferred, i)
+				continue
+			}
+			checkArg(i)
+		}
+		for _, i := range deferred {
+			checkArg(i)
 		}
 	}
 	// Resolve the actual contextual types after available argument inference.
@@ -633,6 +650,31 @@ func (ck *Checker) synthTypeApply(e *ast.TypeApplyExpr) *types.Type {
 	}
 	ck.synth(e.Fun)
 	return ck.Ctx.Error
+}
+
+// needsLaterLambdaInput identifies a contextual lambda whose omitted input
+// type cannot yet be instantiated. This is type-checking order only; AST
+// argument order and the evaluator/compiler's evaluation order are unchanged.
+func (ck *Checker) needsLaterLambdaInput(e ast.Expr, want *types.Type) bool {
+	want = types.Repr(want)
+	if want == nil || want.Kind != types.TyFun {
+		return false
+	}
+	switch e := e.(type) {
+	case *ast.ParenExpr:
+		return ck.needsLaterLambdaInput(e.X, want)
+	case *ast.LambdaExpr:
+		if len(e.Params) != len(want.Params) {
+			return false
+		}
+		for i, p := range e.Params {
+			t := types.Repr(ck.Ctx.Instantiate(want.Params[i], false))
+			if p.Type == nil && t != nil && t.Kind == types.TyVar && !t.Skolem {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Only contextual lambdas need the expected shape before synthesis. Keep
