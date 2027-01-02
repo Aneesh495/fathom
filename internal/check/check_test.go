@@ -437,3 +437,43 @@ func TestSealedPayloadCoverage(t *testing.T) {
 	mustCheck(t, "enum Choice { case Empty; case Item(b: Boolean) }\ndef f(x: Choice): Int = x match { case Empty => 1; case Item(true) => 2; case Item(false) => 3 }\n")
 	mustCheck(t, "enum Choice { case Empty; case Item(a: Boolean, b: Boolean) }\ndef f(x: Choice): Int = x match { case Empty => 1; case Item(true, _) => 2; case Item(false, true) => 3; case Item(false, false) => 4 }\n")
 }
+
+func TestSealedBooleanProductAllSubsets(t *testing.T) {
+	rows := []string{
+		"case Item(true, true) => 1;",
+		"case Item(true, false) => 1;",
+		"case Item(false, true) => 1;",
+		"case Item(false, false) => 1;",
+	}
+	for set := 0; set < 16; set++ {
+		for _, reverse := range []bool{false, true} {
+			source := "enum Choice { case Empty; case Item(a: Boolean, b: Boolean) }\ndef f(x: Choice): Int = x match { case Empty => 0;"
+			for i := 0; i < 4; i++ {
+				j := i
+				if reverse {
+					j = 3 - i
+				}
+				if set&(1<<j) != 0 {
+					source += rows[j]
+				}
+			}
+			info := checkSrc(t, source+"}\n")
+			if set == 15 {
+				if info.Diags.HasErrors() {
+					t.Errorf("complete set reverse=%t: %s", reverse, info.Diags.Render())
+				}
+			} else if !info.Diags.ByMessage("missing: Item") {
+				t.Errorf("incomplete set %d reverse=%t accepted: %s", set, reverse, info.Diags.Render())
+			}
+		}
+	}
+}
+
+func TestSealedNestedAndGenericBooleanCoverage(t *testing.T) {
+	mustCheck(t, "enum Choice { case Item(pair: (Boolean, Boolean)) }\ndef f(x: Choice): Int = x match { case Item((true, _)) => 1; case Item((false, _)) => 2 }\n")
+	info := checkSrc(t, "enum Choice { case Item(pair: (Boolean, Boolean)) }\ndef f(x: Choice): Int = x match { case Item((true, _)) => 1; case Item((false, true)) => 2 }\n")
+	if !info.Diags.ByMessage("missing: Item") {
+		t.Fatalf("missing nested pair not detected: %s", info.Diags.Render())
+	}
+	mustCheck(t, "enum Choice[A] { case Item(value: A) }\ndef f(x: Choice[Boolean]): Int = x match { case Item(true) => 1; case Item(false) => 2 }\n")
+}

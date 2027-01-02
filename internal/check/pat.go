@@ -346,20 +346,22 @@ type coverageShape struct {
 }
 
 const maxCoverageBits = 8
+const maxCoverageShapeNodes = 128
 
-func (ck *Checker) fieldCoverageShape(t *types.Type, depth int) coverageShape {
+func (ck *Checker) fieldCoverageShape(t *types.Type, depth int, budget *int) coverageShape {
 	t = types.Repr(t)
 	shape := coverageShape{typ: t}
-	if t == nil || t.IsError() || depth > 16 {
+	if t == nil || t.IsError() || depth > 16 || *budget <= 0 {
 		return shape
 	}
+	*budget--
 	if t == ck.Ctx.BooleanType() || (t.Kind == types.TyNamed && t.Sym == ck.Ctx.Boolean) {
 		shape.boolean, shape.bits = true, 1
 		return shape
 	}
 	if t.Kind == types.TyNamed && (t.Sym == ck.Ctx.Tuple2 || t.Sym == ck.Ctx.Tuple3 || t.Sym == ck.Ctx.Tuple4) {
 		for _, arg := range t.Args {
-			child := ck.fieldCoverageShape(arg, depth+1)
+			child := ck.fieldCoverageShape(arg, depth+1, budget)
 			shape.children = append(shape.children, child)
 			shape.bits += child.bits
 		}
@@ -371,8 +373,9 @@ func (ck *Checker) sealedCaseCovered(cases []*ast.CaseClause, sym *types.Symbol,
 	sub := ck.caseSubst(sym, scrut)
 	fields := make([]coverageShape, len(sym.Ctor))
 	bits := 0
+	budget := maxCoverageShapeNodes
 	for i, field := range sym.Ctor {
-		fields[i] = ck.fieldCoverageShape(substSymType(ck.Ctx, field.Type, sub), 0)
+		fields[i] = ck.fieldCoverageShape(substSymType(ck.Ctx, field.Type, sub), 0, &budget)
 		bits += fields[i].bits
 	}
 	if bits > maxCoverageBits {
