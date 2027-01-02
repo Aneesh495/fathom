@@ -267,6 +267,10 @@ func (ck *Checker) checkExhaustive(e *ast.MatchExpr, scrut *types.Type) {
 	if scrut == ck.Ctx.BooleanType() || (scrut.Kind == types.TyNamed && scrut.Sym == ck.Ctx.Boolean) {
 		hasT, hasF := false, false
 		for _, c := range e.Cases {
+			// The guard can reject any value matched by its pattern.
+			if c.Guard != nil {
+				continue
+			}
 			if litTrue(c.Pat) {
 				hasT = true
 			}
@@ -288,6 +292,9 @@ func (ck *Checker) checkExhaustive(e *ast.MatchExpr, scrut *types.Type) {
 	}
 	covered := map[*types.Symbol]bool{}
 	for _, c := range e.Cases {
+		if c.Guard != nil {
+			continue
+		}
 		ck.noteCovered(c.Pat, covered)
 	}
 	var missing []string

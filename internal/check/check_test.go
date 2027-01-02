@@ -384,3 +384,22 @@ func TestNestedConstraintProbeRollsBackInstalledChild(t *testing.T) {
 		t.Fatal("selected outer probe lost nested bounds")
 	}
 }
+
+func TestGuardedPatternsDoNotEstablishExhaustiveness(t *testing.T) {
+	for _, tc := range []struct {
+		name, source, missing string
+	}{
+		{"boolean true", "def f(b: Boolean): Int = b match { case true if false => 1; case false => 2 }\n", "missing: true"},
+		{"boolean false", "def f(b: Boolean): Int = b match { case true => 1; case false if false => 2 }\n", "missing: false"},
+		{"sealed case", "enum Color { case Red; case Blue; def f(c: Color): Int = c match { case Red if false => 1; case Blue => 2 } }\n", "missing: Red"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			info := checkSrc(t, tc.source)
+			if !info.Diags.ByMessage(tc.missing) {
+				t.Fatalf("expected %s, got %s", tc.missing, info.Diags.Render())
+			}
+		})
+	}
+	mustCheck(t, "def f(b: Boolean): Int = b match { case true if false => 1; case false => 2; case true => 3 }\n")
+	mustCheck(t, "enum Color { case Red; case Blue; def f(c: Color): Int = c match { case Red if false => 1; case Blue => 2; case _ => 3 } }\n")
+}
