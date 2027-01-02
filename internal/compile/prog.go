@@ -48,12 +48,21 @@ type Class struct {
 	Sym       *types.Symbol
 }
 
+// TypeTest is a bounded runtime test precomputed from a reifiable type.
+// Primitive order is Unit, Boolean, Int, Double, Char, String, Null.
+type TypeTest struct {
+	Primitive [7]bool
+	Closure   bool
+	Classes   []bool
+}
+
 // Program is a closed bytecode image.
 type Program struct {
-	Funcs   []*Func
-	Classes []*Class
-	Main    int
-	Globals int
+	Funcs     []*Func
+	Classes   []*Class
+	Main      int
+	Globals   int
+	TypeTests []TypeTest
 	// GlobalSym maps a global slot to the symbol it materializes.
 	GlobalSym []*types.Symbol
 }

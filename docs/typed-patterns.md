@@ -1,0 +1,4 @@
+# Runtime typed patterns
+A typed binder in a case clause is not merely a static type assertion. For reifiable nominal types, both engines check the actual primitive tag or object class and its nominal ancestry before binding or evaluating the case. The compiler computes the accepted primitive tags and class IDs from the closed program's class table; the VM evaluates a dedicated bounded type-test instruction. An absent nominal witness fails the pattern normally. Null has its own tag, and a null value does not establish membership in an arbitrary nominal class.
+
+Type arguments, function signatures and path-dependent refinements are erased. A typed pattern requiring such a refinement is rejected unless the scrutinee's static type already entails it; the machine does not fabricate a witness. The case arrow terminates the annotation (a function type would need parentheses). Tests use independent expected outputs in both engines, not merely agreement.

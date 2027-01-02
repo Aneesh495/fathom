@@ -279,3 +279,96 @@ def main(): Int = go(10000)
 		t.Fatalf("got %q, err %v; want %s", got.Value, err, want)
 	}
 }
+
+func TestTypedPatternChecksRuntimeValue(t *testing.T) {
+	for _, tc := range []struct{ name, src, want string }{
+		{"primitive", `
+def classify(x: Any): Int = x match {
+  case (n: Int) => 1
+  case (s: String) => 2
+  case _ => 3
+}
+def main(): Int = classify("abc") * 10 + classify(7)
+`, "21"},
+		{"nominal", `
+class Parent()
+class Child() extends Parent()
+class Other()
+def classify(x: Any): Int = x match {
+  case (c: Child) => 1
+  case (p: Parent) => 2
+  case _ => 3
+}
+def main(): Int = classify(Other()) * 100 + classify(Parent()) * 10 + classify(Child())
+`, "321"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, diags := parser.Parse(span.NewFile("typed.scala", tc.src))
+			if diags.HasErrors() {
+				t.Fatalf("parse: %s", diags.Render())
+			}
+			info := check.Check([]*ast.File{file})
+			if info.Diags.HasErrors() {
+				t.Fatalf("check: %s", info.Diags.Render())
+			}
+			value, _, err := eval.Run(info)
+			if err != nil || value.String() != tc.want {
+				t.Errorf("reference got %s, %v; want %s", value.String(), err, tc.want)
+			}
+			prog, err := compile.Compile(info)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := Run(prog)
+			if err != nil || got.Value != tc.want {
+				t.Errorf("VM got %s, %v; want %s", got.Value, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestTypedPatternClauseArrowAndUnreifiedType(t *testing.T) {
+	src := `
+def classify(x: Any): Int = x match {
+  case n: Int => n
+  case b: Boolean => 2
+  case _ => 3
+}
+def main(): Int = classify(true) * 10 + classify(7)
+`
+	file, diags := parser.Parse(span.NewFile("typed.scala", src))
+	if diags.HasErrors() {
+		t.Fatal(diags.Render())
+	}
+	info := check.Check([]*ast.File{file})
+	if info.Diags.HasErrors() {
+		t.Fatal(info.Diags.Render())
+	}
+	value, _, err := eval.Run(info)
+	if err != nil || value.String() != "27" {
+		t.Fatalf("reference: %s %v", value.String(), err)
+	}
+	prog, err := compile.Compile(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Run(prog)
+	if err != nil || got.Value != "27" {
+		t.Fatalf("VM: %s %v", got.Value, err)
+	}
+	file, diags = parser.Parse(span.NewFile("erased.scala", `
+class Box[A](val value: A)
+def classify(x: Any): Int = x match {
+  case b: Box[Int] => 1
+  case _ => 0
+}
+def main(): Int = classify(Box("not an Int"))
+`))
+	if diags.HasErrors() {
+		t.Fatal(diags.Render())
+	}
+	info = check.Check([]*ast.File{file})
+	if !info.Diags.HasErrors() || !strings.Contains(info.Diags.Render(), "no runtime type witness") {
+		t.Fatalf("unreified pattern accepted: %s", info.Diags.Render())
+	}
+}

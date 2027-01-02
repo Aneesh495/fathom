@@ -54,6 +54,7 @@ const (
 	OpGlobal
 	OpTrap
 	OpCallClos
+	OpTypeMatch
 )
 
 // Imm is the immediate width of an opcode.
@@ -122,6 +123,7 @@ var Catalog = [...]Info{
 	{OpGlobal, "global", ImmU16},
 	{OpTrap, "trap", ImmU16},
 	{OpCallClos, "callclos", ImmU8},
+	{OpTypeMatch, "typematch", ImmU16},
 }
 
 // Lookup returns the description of op.

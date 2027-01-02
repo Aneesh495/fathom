@@ -22,7 +22,9 @@ func (p *Parser) parsePattern() ast.Pattern {
 func (p *Parser) parsePatTyped() ast.Pattern {
 	pat := p.parsePatAtom()
 	if p.eat(token.Colon) {
-		typ := p.parseType()
+		// The following case arrow belongs to the case clause, not the type.
+		// Parenthesized function types remain available through parseTypeApp.
+		typ := p.parseUnionType()
 		pat = &ast.TypedPat{S: span.Merge(pat.Span(), typ.Span()), Pat: pat, Type: typ}
 	}
 	if b, ok := pat.(*ast.BindPat); ok && b.Pat == nil && p.eat(token.At) {
