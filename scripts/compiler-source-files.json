@@ -376,6 +376,10 @@
     "mode": "100644"
   },
   {
+    "path": "internal/driver/alternative_bindings_test.go",
+    "mode": "100644"
+  },
+  {
     "path": "internal/driver/char_display_test.go",
     "mode": "100644"
   },
