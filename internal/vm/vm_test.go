@@ -372,3 +372,44 @@ def main(): Int = classify(Box("not an Int"))
 		t.Fatalf("unreified pattern accepted: %s", info.Diags.Render())
 	}
 }
+
+func TestBooleanPatternCoverageMatchesBothEngines(t *testing.T) {
+	for _, tc := range []struct{ name, src, want string }{
+		{"alternatives", `
+def f(b: Boolean): Int = b match {
+  case true | false => 7
+}
+def main(): Int = f(true) * 10 + f(false)
+`, "77"},
+		{"bindings", `
+def f(b: Boolean): Int = b match {
+  case x @ true => if x then 1 else 9
+  case y @ false => if y then 9 else 2
+}
+def main(): Int = f(true) * 10 + f(false)
+`, "12"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, diags := parser.Parse(span.NewFile("bool.scala", tc.src))
+			if diags.HasErrors() {
+				t.Fatal(diags.Render())
+			}
+			info := check.Check([]*ast.File{file})
+			if info.Diags.HasErrors() {
+				t.Fatal(info.Diags.Render())
+			}
+			value, _, err := eval.Run(info)
+			if err != nil || value.String() != tc.want {
+				t.Errorf("reference: %s %v want %s", value.String(), err, tc.want)
+			}
+			prog, err := compile.Compile(info)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := Run(prog)
+			if err != nil || got.Value != tc.want {
+				t.Errorf("VM: %s %v want %s", got.Value, err, tc.want)
+			}
+		})
+	}
+}

@@ -265,22 +265,17 @@ func (ck *Checker) checkExhaustive(e *ast.MatchExpr, scrut *types.Type) {
 		return
 	}
 	if scrut == ck.Ctx.BooleanType() || (scrut.Kind == types.TyNamed && scrut.Sym == ck.Ctx.Boolean) {
-		hasT, hasF := false, false
+		var covered uint8
 		for _, c := range e.Cases {
 			// The guard can reject any value matched by its pattern.
 			if c.Guard != nil {
 				continue
 			}
-			if litTrue(c.Pat) {
-				hasT = true
-			}
-			if litFalse(c.Pat) {
-				hasF = true
-			}
+			covered |= booleanCoverage(c.Pat)
 		}
-		if !hasT || !hasF {
+		if covered != 3 {
 			missing := "false"
-			if hasF {
+			if covered&2 != 0 {
 				missing = "true"
 			}
 			ck.errorf(e.Span(), "match may not be exhaustive. missing: %s", missing)
@@ -364,14 +359,34 @@ func (ck *Checker) noteCovered(p ast.Pattern, covered map[*types.Symbol]bool) {
 	}
 }
 
-func litTrue(p ast.Pattern) bool {
-	l, ok := p.(*ast.LitPat)
-	return ok && l.Lit != nil && l.Lit.Kind == ast.LitBool && l.Lit.Text == "true"
-}
-
-func litFalse(p ast.Pattern) bool {
-	l, ok := p.(*ast.LitPat)
-	return ok && l.Lit != nil && l.Lit.Kind == ast.LitBool && l.Lit.Text == "false"
+// Boolean coverage is the union of the finite values matched by
+// unguarded alternatives. Binding a literal does not widen its pattern.
+func booleanCoverage(p ast.Pattern) uint8 {
+	switch p := p.(type) {
+	case *ast.WildPat:
+		return 3
+	case *ast.BindPat:
+		if p.Pat == nil {
+			return 3
+		}
+		return booleanCoverage(p.Pat)
+	case *ast.AltPat:
+		var covered uint8
+		for _, alt := range p.Pats {
+			covered |= booleanCoverage(alt)
+		}
+		return covered
+	case *ast.LitPat:
+		if p.Lit != nil && p.Lit.Kind == ast.LitBool {
+			if p.Lit.Text == "true" {
+				return 1
+			}
+			if p.Lit.Text == "false" {
+				return 2
+			}
+		}
+	}
+	return 0
 }
 
 func directSubs(sym *types.Symbol) []*types.Symbol {

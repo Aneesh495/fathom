@@ -403,3 +403,18 @@ func TestGuardedPatternsDoNotEstablishExhaustiveness(t *testing.T) {
 	mustCheck(t, "def f(b: Boolean): Int = b match { case true if false => 1; case false => 2; case true => 3 }\n")
 	mustCheck(t, "enum Color { case Red; case Blue; def f(c: Color): Int = c match { case Red if false => 1; case Blue => 2; case _ => 3 } }\n")
 }
+
+func TestBooleanPatternCoverageComposes(t *testing.T) {
+	mustCheck(t, "def f(b: Boolean): Int = b match { case true | false => 1 }\n")
+	mustCheck(t, "def f(b: Boolean): Int = b match { case x @ true => 1; case y @ false => 2 }\n")
+	for _, tc := range []struct{ source, missing string }{
+		{"def f(b: Boolean): Int = b match { case true | true => 1 }\n", "missing: false"},
+		{"def f(b: Boolean): Int = b match { case x @ false => 1 }\n", "missing: true"},
+		{"def f(b: Boolean): Int = b match { case true | false if false => 1 }\n", "exhaustive"},
+	} {
+		info := checkSrc(t, tc.source)
+		if !info.Diags.ByMessage(tc.missing) {
+			t.Errorf("expected %s, got %s", tc.missing, info.Diags.Render())
+		}
+	}
+}
