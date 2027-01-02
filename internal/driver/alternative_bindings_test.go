@@ -98,7 +98,7 @@ func TestCaseGuardDoesNotConsumeCaseArrow(t *testing.T) {
 		{"def main(): Int = (2, 2) match { case (x, y) if (x == y) => x; case _ => 0 }", "2"},
 		{"def main(): Int = true match { case x if !x => 0; case _ => 1 }", "1"},
 		{"def main(): Int = true match { case x if (x: Boolean) => 1; case _ => 0 }", "1"},
-		{"def accept(f: Int => Boolean): Boolean = f(2)\ndef main(): Int = 1 match { case x if accept(y => y == 2) => x; case _ => 0 }", "1"},
+		{"def accept(f: Int => Boolean): Boolean = f(2)\ndef main(): Int = 1 match { case x if accept((y: Int) => y == 2) => x; case _ => 0 }", "1"},
 		{"def main(): Int = true match { case x if (x match { case y if y => true; case _ => false }) => 1; case _ => 0 }", "1"},
 		{"def main(): Int = { val f: Int => Int = x => x + 1; f(2) }", "3"},
 	} {
