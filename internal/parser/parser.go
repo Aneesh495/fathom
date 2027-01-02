@@ -35,15 +35,19 @@ func Parse(file *span.File) (*ast.File, *diag.List) {
 
 // Parser is a recursive descent parser over a buffered token stream.
 type Parser struct {
-	file     *span.File
-	toks     []token.Token
-	i        int
-	prev     token.Token
-	diags    *diag.List
-	noRefine int
+	file         *span.File
+	toks         []token.Token
+	i            int
+	prev         token.Token
+	diags        *diag.List
+	noRefine     int
+	caseGuardEnd int
 }
 
 func (p *Parser) tok() token.Token {
+	if p.caseGuardEnd != 0 && p.i == p.caseGuardEnd {
+		return token.Token{Kind: token.EOF, Span: p.toks[p.i].Span}
+	}
 	if p.i >= len(p.toks) {
 		return token.Token{Kind: token.EOF, Span: span.Span{File: p.file}}
 	}
@@ -66,7 +70,7 @@ func (p *Parser) next() token.Token {
 }
 
 func (p *Parser) peekKind() token.Kind {
-	if p.i+1 >= len(p.toks) {
+	if p.i+1 >= len(p.toks) || p.i+1 == p.caseGuardEnd {
 		return token.EOF
 	}
 	return p.toks[p.i+1].Kind
