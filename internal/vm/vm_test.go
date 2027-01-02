@@ -470,6 +470,20 @@ def f(x: (Int, Int)): Int = x match {
 }
 def main(): Int = f(null)*10 + f((2,3))
 `, "95"},
+		{"triple", `
+def f(x: (Int, Int, Int)): Int = x match {
+ case (a,b,c) => a+b+c
+ case _ => 9
+}
+def main(): Int = f(null)*10 + f((1,2,3))
+`, "96"},
+		{"quadruple", `
+def f(x: (Int, Int, Int, Int)): Int = x match {
+ case (a,b,c,d) => a+b+c+d
+ case _ => 9
+}
+def main(): Int = f(null)*100 + f((1,2,3,4))
+`, "910"},
 		{"nested", `
 def f(x: (Int, (Int, Int))): Int = x match {
  case (a, (b,c)) => a+b+c
