@@ -103,7 +103,12 @@ func (ck *Checker) bindPattern(p ast.Pattern, t *types.Type, bind bool) bool {
 	case *ast.AltPat:
 		ok := true
 		for _, a := range p.Pats {
-			if !ck.bindPattern(a, t, bind) {
+			// Scala-style alternatives do not introduce case variables.
+			// A binding around the entire alternative is checked normally.
+			if bind && !ck.checkAlternativeBindings(a) {
+				ok = false
+			}
+			if !ck.bindPattern(a, t, false) {
 				ok = false
 			}
 		}
@@ -112,6 +117,36 @@ func (ck *Checker) bindPattern(p ast.Pattern, t *types.Type, bind bool) bool {
 		ck.errorf(p.Span(), "unsupported pattern")
 		return false
 	}
+}
+
+func (ck *Checker) checkAlternativeBindings(p ast.Pattern) bool {
+	ok := true
+	visit := func(parts []ast.Pattern) {
+		for _, part := range parts {
+			if !ck.checkAlternativeBindings(part) {
+				ok = false
+			}
+		}
+	}
+	switch p := p.(type) {
+	case *ast.BindPat:
+		if p.Name != "" && p.Name != "_" {
+			ck.errorf(p.Span(), "binding in pattern alternative: %s", p.Name)
+			ok = false
+		}
+		if p.Pat != nil {
+			visit([]ast.Pattern{p.Pat})
+		}
+	case *ast.TypedPat:
+		visit([]ast.Pattern{p.Pat})
+	case *ast.TuplePat:
+		visit(p.Pats)
+	case *ast.CtorPat:
+		visit(p.Pats)
+	case *ast.AltPat:
+		visit(p.Pats)
+	}
+	return ok
 }
 
 func (ck *Checker) widenLit(t *types.Type) *types.Type {
