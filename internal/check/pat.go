@@ -58,24 +58,26 @@ func (ck *Checker) bindPattern(p ast.Pattern, t *types.Type, bind bool) bool {
 	case *ast.WildPat:
 		return true
 	case *ast.BindPat:
-		if bind && p.Pat == nil {
-			s := ck.Ctx.NewSymbol(p.Name, types.SymTerm)
-			s.Flags = types.FlagStable | types.FlagParam
-			s.Type = t
-			s.Span = p.Span()
-			ck.scope.Bind(s)
-			ck.noteSym(p, s)
-			return true
-		}
+		ok := true
 		if bind && p.Name != "" && p.Name != "_" {
-			s := ck.Ctx.NewSymbol(p.Name, types.SymTerm)
-			s.Flags = types.FlagStable | types.FlagParam
-			s.Type = t
-			s.Span = p.Span()
-			ck.scope.Bind(s)
-			ck.noteSym(p, s)
+			// synthCase opens a fresh scope, so only previously declared
+			// names in this pattern collide. Outer names may be shadowed.
+			if len(ck.scope.Local(p.Name)) != 0 {
+				ck.errorf(p.Span(), "duplicate pattern binding: %s", p.Name)
+				ok = false
+			} else {
+				s := ck.Ctx.NewSymbol(p.Name, types.SymTerm)
+				s.Flags = types.FlagStable | types.FlagParam
+				s.Type = t
+				s.Span = p.Span()
+				ck.scope.Bind(s)
+				ck.noteSym(p, s)
+			}
 		}
-		return ck.bindPattern(p.Pat, t, bind)
+		if p.Pat == nil {
+			return ok
+		}
+		return ck.bindPattern(p.Pat, t, bind) && ok
 	case *ast.LitPat:
 		lt := ck.litType(p.Lit)
 		if !ck.Ctx.Subtype(lt, t) && !ck.Ctx.Subtype(t, ck.widenLit(lt)) && t.Kind != types.TyError {
