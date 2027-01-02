@@ -118,7 +118,13 @@ func (ck *Checker) check(e ast.Expr, want *types.Type) *types.Type {
 	case *ast.ParenExpr:
 		return ck.noteType(e, ck.check(e.X, want))
 	case *ast.LambdaExpr:
-		return ck.noteType(e, ck.checkLambda(e, want))
+		got := ck.noteType(e, ck.checkLambda(e, want))
+		// Function-shaped expectations are checked by checkLambda. Other
+		// expected types still need the ordinary result conformance check.
+		if want != nil && want.Kind != types.TyFun && !want.IsError() && !got.IsError() && !ck.Ctx.Subtype(got, want) && !ck.Ctx.Constrain(got, want) {
+			ck.mismatch(e.Span(), got, want)
+		}
+		return got
 	case *ast.IfExpr:
 		return ck.noteType(e, ck.synthIf(e, want))
 	case *ast.BlockExpr:
