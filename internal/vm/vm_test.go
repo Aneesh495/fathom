@@ -284,8 +284,8 @@ func TestTypedPatternChecksRuntimeValue(t *testing.T) {
 	for _, tc := range []struct{ name, src, want string }{
 		{"primitive", `
 def classify(x: Any): Int = x match {
-  case n: Int => 1
-  case s: String => 2
+  case (n: Int) => 1
+  case (s: String) => 2
   case _ => 3
 }
 def main(): Int = classify("abc") * 10 + classify(7)
@@ -295,8 +295,8 @@ class Parent()
 class Child() extends Parent()
 class Other()
 def classify(x: Any): Int = x match {
-  case c: Child => 1
-  case p: Parent => 2
+  case (c: Child) => 1
+  case (p: Parent) => 2
   case _ => 3
 }
 def main(): Int = classify(Other()) * 100 + classify(Parent()) * 10 + classify(Child())
