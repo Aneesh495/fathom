@@ -518,3 +518,18 @@ func TestLambdaCannotInhabitNonFunctionType(t *testing.T) {
 	mustCheck(t, "val f: Any = (x: Int) => x\n")
 	mustCheck(t, "val f: Int => Int = x => x\n")
 }
+
+func TestLambdaParameterNamesAreUniqueWithinOneScope(t *testing.T) {
+	for _, src := range []string{
+		"val f = (x: Int, x: Int) => x\n",
+		"val f: (Int, Int) => Int = (x, x) => x\n",
+		"def use(f: (Int, Int) => Int): Int = f(1, 2)\ndef main(): Int = use((x, x) => x)\n",
+	} {
+		info := checkSrc(t, src)
+		if !info.Diags.ByMessage("duplicate lambda parameter") {
+			t.Errorf("expected duplicate lambda parameter: %s\n%s", src, info.Diags.Render())
+		}
+	}
+	mustCheck(t, "val f: Int => Int => Int = x => x => x\n")
+	mustCheck(t, "val f: (Int, Int) => Int = (x, y) => x + y\n")
+}
