@@ -14,14 +14,20 @@ func TestGenericCallContextualLambdaUsesLaterValueConstraints(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			info, diags, err := Load([]Source{{Name: tc.name+".scala", Text: tc.src}})
-			if err != nil { t.Fatalf("load: %v\n%s", err, diags.Render()) }
+			info, diags, err := Load([]Source{{Name: tc.name + ".scala", Text: tc.src}})
+			if err != nil {
+				t.Fatalf("load: %v\n%s", err, diags.Render())
+			}
 			got, err := Compile(info)
-			if err != nil { t.Fatalf("compile: %v", err) }
+			if err != nil {
+				t.Fatalf("compile: %v", err)
+			}
 			ref, err := Eval(info)
-			if err != nil { t.Fatalf("eval: %v", err) }
+			if err != nil {
+				t.Fatalf("eval: %v", err)
+			}
 			if strings.TrimSpace(got.Value) != tc.want || got.Value != ref.Value || got.Output != ref.Output {
-				t.Fatalf("VM %q/%q evaluator %q/%q; want %q", got.Value,got.Output,ref.Value,ref.Output,tc.want)
+				t.Fatalf("VM %q/%q evaluator %q/%q; want %q", got.Value, got.Output, ref.Value, ref.Output, tc.want)
 			}
 		})
 	}
