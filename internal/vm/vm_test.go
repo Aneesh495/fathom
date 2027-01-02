@@ -413,3 +413,50 @@ def main(): Int = f(true) * 10 + f(false)
 		})
 	}
 }
+
+func TestSealedPayloadCoverageMatchesBothEngines(t *testing.T) {
+	for _, tc := range []struct{ name, src, want string }{
+		{"boolean product", `
+enum Choice { case Empty; case Item(a: Boolean, b: Boolean) }
+def f(x: Choice): Int = x match {
+  case Empty => 1
+  case Item(true, _) => 2
+  case Item(false, true) => 3
+  case Item(false, false) => 4
+}
+def main(): Int = f(Item(true,true))*1000 + f(Item(true,false))*100 + f(Item(false,true))*10 + f(Item(false,false))
+`, "2234"},
+		{"integer fallback", `
+enum Choice { case Empty; case Item(n: Int) }
+def f(x: Choice): Int = x match {
+  case Empty => 1
+  case Item(0) => 2
+  case Item(_) => 3
+}
+def main(): Int = f(Item(0))*10 + f(Item(9))
+`, "23"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, diags := parser.Parse(span.NewFile("sealed.scala", tc.src))
+			if diags.HasErrors() {
+				t.Fatal(diags.Render())
+			}
+			info := check.Check([]*ast.File{file})
+			if info.Diags.HasErrors() {
+				t.Fatal(info.Diags.Render())
+			}
+			value, _, err := eval.Run(info)
+			if err != nil || value.String() != tc.want {
+				t.Errorf("reference: %s %v want %s", value.String(), err, tc.want)
+			}
+			prog, err := compile.Compile(info)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := Run(prog)
+			if err != nil || got.Value != tc.want {
+				t.Errorf("VM: %s %v want %s", got.Value, err, tc.want)
+			}
+		})
+	}
+}

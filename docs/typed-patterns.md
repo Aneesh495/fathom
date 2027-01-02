@@ -7,3 +7,9 @@ Type arguments, function signatures and path-dependent refinements are erased. A
 ## Finite Boolean coverage
 
 For a Boolean scrutinee, an unguarded literal covers one of two values; a wildcard or unconstrained binding covers both. Alternation is set union, and a binding around a subpattern keeps exactly its subpattern coverage. The checker accumulates the two-bit coverage mask across unguarded clauses. Guarded patterns contribute nothing because their guard may reject a matching value. Native tests distinguish `true | false` and bound literal pairs from a duplicate alternative or guarded incomplete match, and the evaluator and VM check independent expected results. This is not a general product-type exhaustiveness solver.
+
+## Sealed constructor payloads
+
+A constructor tag alone does not establish coverage: `Item(0)` leaves other integer payloads uncovered. The checker builds a bounded product of Boolean fields (including tuple components) after substituting constructor field types from the scrutinee. Each assignment is covered only by an unguarded clause whose payload patterns match that assignment; alternatives are unioned, tuple fields are intersected. Other domains remain abstract and only proven irrefutable fields cover them. At most eight Boolean dimensions (256 assignments) are enumerated; larger products require an independently universal clause rather than an unbounded search. Tests distinguish duplicate and guarded incomplete cases from full Boolean coverage and verify concrete evaluator and VM outcomes. This remains a conservative bounded analysis, not a general nested sealed-type or Scala exhaustiveness solver.
+
+The shape traversal itself has a 128-node budget and bounded nesting depth; a shape beyond that budget is treated as opaque. All 16 subsets of a two-Boolean constructor product are tested in both orders (32 source programs), together with nested tuple payloads and generic substitution.
