@@ -666,7 +666,12 @@ func (ck *Checker) checkLambda(e *ast.LambdaExpr, want *types.Type) *types.Type 
 	ck.scope = types.NewScope(prev, prev.Owner)
 	defer func() { ck.scope = prev }()
 	pts := make([]*types.Type, len(e.Params))
+	seen := make(map[string]bool, len(e.Params))
 	for i, p := range e.Params {
+		if p.Name != "_" && seen[p.Name] {
+			ck.errorf(p.Span(), "duplicate lambda parameter: %s", p.Name)
+		}
+		seen[p.Name] = true
 		s := ck.Ctx.NewSymbol(p.Name, types.SymTerm)
 		s.Flags = types.FlagParam | types.FlagStable
 		s.Span = p.Span()
