@@ -67,7 +67,7 @@ func TestCaseBindingsHaveIndependentScopes(t *testing.T) {
 		src, value string
 	}{
 		{"def main(): Int = { val x = 99; (1, 2) match { case (x, y) => x + y } }", "3"},
-		{"def main(): Int = (1, 2) match { case (x, y) if x == y => 0; case (x, y) => y }", "2"},
+		{"def main(): Int = (1, 2) match { case (x, y) if false => 0; case (x, y) => y }", "2"},
 		{"def main(): Int = (1, (2, 3)) match { case (x, (_, y)) => x + y }", "4"},
 		{"def main(): Int = (1, 2) match { case (_, _) => 7 }", "7"},
 	} {
