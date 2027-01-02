@@ -1120,6 +1120,26 @@ func (c *compiler) pat(p ast.Pattern, tmp int, fails *[]int) {
 		c.pop(1)
 		*fails = append(*fails, c.jump(bc.OpJumpIfNot))
 	case *ast.TypedPat:
+		pt := c.info.Types[p.Type]
+		if types.RuntimePatternSupported(pt) {
+			ctx := c.info.Ctx
+			test := TypeTest{Classes: make([]bool, len(c.prog.Classes))}
+			for i, sym := range []*types.Symbol{ctx.Unit, ctx.Boolean, ctx.Int, ctx.Double, ctx.Char, ctx.String, ctx.Null} {
+				test.Primitive[i] = ctx.RuntimePatternMatches(pt, sym, false)
+			}
+			test.Closure = ctx.RuntimePatternMatches(pt, nil, true)
+			for id, cl := range c.prog.Classes {
+				if id != 0 && cl != nil {
+					test.Classes[id] = ctx.RuntimePatternMatches(pt, cl.Sym, false)
+				}
+			}
+			id := len(c.prog.TypeTests)
+			c.prog.TypeTests = append(c.prog.TypeTests, test)
+			c.u16(bc.OpLoad, tmp)
+			c.push(1)
+			c.u16(bc.OpTypeMatch, id)
+			*fails = append(*fails, c.jump(bc.OpJumpIfNot))
+		}
 		c.pat(p.Pat, tmp, fails)
 	case *ast.TuplePat:
 		for i, sub := range p.Pats {

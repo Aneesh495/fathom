@@ -399,6 +399,36 @@ func (m *Machine) call(fn *compile.Func, args []val) (val, error) {
 				ok = o.class == in.A
 			}
 			fr.push(val{tag: tBool, b: ok})
+		case bc.OpTypeMatch:
+			v := fr.pop()
+			if in.A < 0 || in.A >= len(m.prog.TypeTests) {
+				return val{}, m.error("invalid type test index")
+			}
+			test := m.prog.TypeTests[in.A]
+			ok := false
+			switch v.tag {
+			case tUnit:
+				ok = test.Primitive[0]
+			case tBool:
+				ok = test.Primitive[1]
+			case tInt:
+				ok = test.Primitive[2]
+			case tFloat:
+				ok = test.Primitive[3]
+			case tChar:
+				ok = test.Primitive[4]
+			case tString:
+				ok = test.Primitive[5]
+			case tNull:
+				ok = test.Primitive[6]
+			case tClos:
+				ok = test.Closure
+			case tObj:
+				if o := m.obj(v.ref); o != nil && o.class >= 0 && o.class < len(test.Classes) {
+					ok = test.Classes[o.class]
+				}
+			}
+			fr.push(val{tag: tBool, b: ok})
 		case bc.OpPrint:
 			v := fr.pop()
 			m.out.WriteString(m.show(v))

@@ -89,6 +89,9 @@ func (ck *Checker) bindPattern(p ast.Pattern, t *types.Type, bind bool) bool {
 		return true
 	case *ast.TypedPat:
 		pt := ck.resolveType(p.Type)
+		if !pt.IsError() && !t.IsError() && !types.RuntimePatternSupported(pt) && !ck.Ctx.Subtype(t, pt) {
+			ck.errorf(p.Span(), "pattern type %s has no runtime type witness", ck.Ctx.Format(pt))
+		}
 		if t.Kind != types.TyError && pt.Kind != types.TyError && ck.Ctx.Glb(t, pt).Kind == types.TyBot && !ck.Ctx.Subtype(pt, t) && !ck.Ctx.Subtype(t, pt) {
 			ck.errorf(p.Span(), "pattern type %s is disjoint from %s", ck.Ctx.Format(pt), ck.Ctx.Format(t))
 		}

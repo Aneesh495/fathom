@@ -76,6 +76,36 @@ func (m *Machine) tryPat(p ast.Pattern, v Value) (map[*types.Symbol]Value, bool)
 		}
 		return nil, false
 	case *ast.TypedPat:
+		pt := m.info.Types[p.Type]
+		if types.RuntimePatternSupported(pt) {
+			ctx := m.info.Ctx
+			var actual *types.Symbol
+			switch v.Tag {
+			case VUnit:
+				actual = ctx.Unit
+			case VBool:
+				actual = ctx.Boolean
+			case VInt:
+				actual = ctx.Int
+			case VFloat:
+				actual = ctx.Double
+			case VChar:
+				actual = ctx.Char
+			case VString:
+				actual = ctx.String
+			case VNull:
+				actual = ctx.Null
+			case VObj:
+				if v.Obj != nil {
+					actual = v.Obj.Class
+				}
+			}
+			if !ctx.RuntimePatternMatches(pt, actual, v.Tag == VFun) {
+				return nil, false
+			}
+		}
+		// Unreifiable patterns are accepted by the checker only if the
+		// scrutinee's static type already entails the annotation.
 		return m.tryPat(p.Pat, v)
 	case *ast.TuplePat:
 		if v.Tag != VObj || v.Obj == nil {
