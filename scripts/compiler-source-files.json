@@ -76,6 +76,10 @@
     "mode": "100644"
   },
   {
+    "path": "docs/typed-patterns.md",
+    "mode": "100644"
+  },
+  {
     "path": "docs/typing.md",
     "mode": "100644"
   },
@@ -505,6 +509,10 @@
   },
   {
     "path": "internal/types/print.go",
+    "mode": "100644"
+  },
+  {
+    "path": "internal/types/runtime_pattern.go",
     "mode": "100644"
   },
   {
