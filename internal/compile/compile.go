@@ -1142,6 +1142,21 @@ func (c *compiler) pat(p ast.Pattern, tmp int, fails *[]int) {
 		}
 		c.pat(p.Pat, tmp, fails)
 	case *ast.TuplePat:
+		// A nullable tuple can fail the pattern without failing the match.
+		// Discriminate the actual tuple class before reading any fields.
+		var class *types.Symbol
+		switch len(p.Pats) {
+		case 2:
+			class = c.info.Ctx.Tuple2
+		case 3:
+			class = c.info.Ctx.Tuple3
+		case 4:
+			class = c.info.Ctx.Tuple4
+		}
+		c.u16(bc.OpLoad, tmp)
+		c.push(1)
+		c.u16(bc.OpClassEq, c.classID[class])
+		*fails = append(*fails, c.jump(bc.OpJumpIfNot))
 		for i, sub := range p.Pats {
 			inner := c.bind(c.info.Ctx.NewSymbol("$f", types.SymTerm))
 			c.u16(bc.OpLoad, tmp)
