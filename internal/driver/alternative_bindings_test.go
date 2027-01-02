@@ -118,3 +118,29 @@ func TestCaseGuardDoesNotConsumeCaseArrow(t *testing.T) {
 		}
 	}
 }
+
+func TestContextualLambdaArgumentsOnBothEngines(t *testing.T) {
+	for _, tt := range []struct {
+		src, value string
+	}{
+		{"def accept(f: Int => Boolean): Boolean = f(2)\ndef main(): Int = 1 match { case x if accept(y => y == 2) => x; case _ => 0 }", "1"},
+		{"def accept(f: Int => Int): Int = f(2)\ndef main(): Int = accept((y => y + 1))", "3"},
+		{"def accept(f: Int => Int): Int = f(2)\ndef main(): Int = accept((y: Any) => 4)", "4"},
+		{"def map[A, B](x: A, f: A => B): B = f(x)\ndef main(): Int = map(2, y => y + 3)", "5"},
+	} {
+		info, diags, err := Load([]Source{{Name: "contextual.scala", Text: tt.src}})
+		if err != nil {
+			t.Errorf("load %s: %v\n%s", tt.src, err, diags.Render())
+			continue
+		}
+		compiled, vmErr := Compile(info)
+		reference, evalErr := Eval(info)
+		if vmErr != nil || evalErr != nil {
+			t.Errorf("%s: VM %v, eval %v", tt.src, vmErr, evalErr)
+			continue
+		}
+		if compiled.Value != tt.value || reference.Value != tt.value {
+			t.Errorf("%s: VM %q, eval %q, want %q", tt.src, compiled.Value, reference.Value, tt.value)
+		}
+	}
+}

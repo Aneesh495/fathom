@@ -115,6 +115,8 @@ func (ck *Checker) check(e ast.Expr, want *types.Type) *types.Type {
 	}
 	want = types.Repr(want)
 	switch e := e.(type) {
+	case *ast.ParenExpr:
+		return ck.noteType(e, ck.check(e.X, want))
 	case *ast.LambdaExpr:
 		return ck.noteType(e, ck.checkLambda(e, want))
 	case *ast.IfExpr:
@@ -530,7 +532,7 @@ func (ck *Checker) applyCtor(sp span.Span, class *types.Symbol, targs []ast.Type
 	}
 	for i, a := range args {
 		want := substSymType(ck.Ctx, ctor[i].Type, subst)
-		got := ck.synth(a)
+		got := ck.synthArgument(a, want)
 		if !ck.Ctx.Constrain(got, want) && !ck.Ctx.Subtype(got, types.Repr(want)) {
 			ck.mismatch(a.Span(), got, want)
 		}
@@ -585,7 +587,7 @@ func (ck *Checker) applySymbol(sp span.Span, method *types.Symbol, recv *types.T
 		}
 		for i, a := range args {
 			want := substSymType(ck.Ctx, list.Params[i].Type, subst)
-			got := ck.synth(a)
+			got := ck.synthArgument(a, want)
 			if want != nil && !ck.Ctx.Constrain(got, want) && !ck.Ctx.Subtype(got, types.Repr(want)) {
 				ck.mismatch(a.Span(), got, types.Repr(want))
 			}
@@ -627,6 +629,21 @@ func (ck *Checker) synthTypeApply(e *ast.TypeApplyExpr) *types.Type {
 	return ck.Ctx.Error
 }
 
+// Only contextual lambdas need the expected shape before synthesis. Keep
+// ordinary argument constraints and result-variable inference at the call site.
+func (ck *Checker) synthArgument(e ast.Expr, want *types.Type) *types.Type {
+	want = types.Repr(want)
+	if want != nil && want.Kind == types.TyFun {
+		switch e := e.(type) {
+		case *ast.LambdaExpr:
+			return ck.noteType(e, ck.checkLambda(e, want))
+		case *ast.ParenExpr:
+			return ck.noteType(e, ck.synthArgument(e.X, want))
+		}
+	}
+	return ck.synth(e)
+}
+
 func (ck *Checker) checkLambda(e *ast.LambdaExpr, want *types.Type) *types.Type {
 	want = types.Repr(want)
 	var paramTypes []*types.Type
@@ -649,8 +666,11 @@ func (ck *Checker) checkLambda(e *ast.LambdaExpr, want *types.Type) *types.Type 
 		s.Span = p.Span()
 		if p.Type != nil {
 			s.Type = ck.resolveType(p.Type)
+			if i < len(paramTypes) && !ck.Ctx.Constrain(paramTypes[i], s.Type) {
+				ck.mismatch(p.Span(), paramTypes[i], s.Type)
+			}
 		} else if i < len(paramTypes) {
-			s.Type = paramTypes[i]
+			s.Type = ck.Ctx.Instantiate(paramTypes[i], false)
 		} else {
 			ck.errorf(p.Span(), "missing type for %s", p.Name)
 			s.Type = ck.Ctx.Error

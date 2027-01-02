@@ -477,3 +477,27 @@ func TestSealedNestedAndGenericBooleanCoverage(t *testing.T) {
 	}
 	mustCheck(t, "enum Choice[A] { case Item(value: A) }\ndef f(x: Choice[Boolean]): Int = x match { case Item(true) => 1; case Item(false) => 2 }\n")
 }
+
+func TestExpectedLambdaArgumentTypes(t *testing.T) {
+	for _, src := range []string{
+		"def accept(f: Int => Boolean): Boolean = f(2)\ndef use(): Boolean = accept(y => y == 2)\n",
+		"class Callback(val f: Int => Int) {}\ndef use(): Callback = Callback(y => y + 2)\n",
+		"def accept(f: Int => Int): Int = f(2)\ndef use(): Int = accept((y: Any) => 4)\n",
+		"def accept(f: Int => Int): Int = f(2)\ndef use(): Int = accept((y => y + 1))\n",
+	} {
+		info := checkSrc(t, src)
+		if info.Diags.HasErrors() {
+			t.Errorf("%s: %s", src, info.Diags.Render())
+		}
+	}
+	for _, src := range []string{
+		"val f: Int => Int = (x: String) => 1\n",
+		"def use(): Int = { val f: (Int => Int) => Int = g => g(2); f((x: String) => 1) }\n",
+		"def accept(f: Int => Int): Int = f(2)\ndef use(): Int = accept((x: String) => 1)\n",
+	} {
+		info := checkSrc(t, src)
+		if !info.Diags.HasErrors() {
+			t.Errorf("accepted incompatible lambda: %s", src)
+		}
+	}
+}
