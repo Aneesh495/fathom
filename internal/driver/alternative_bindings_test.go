@@ -87,3 +87,34 @@ func TestCaseBindingsHaveIndependentScopes(t *testing.T) {
 		}
 	}
 }
+
+func TestCaseGuardDoesNotConsumeCaseArrow(t *testing.T) {
+	for _, tt := range []struct {
+		src, value string
+	}{
+		{"def main(): Int = true match { case x if x => 1; case _ => 0 }", "1"},
+		{"def main(): Int = false match { case x if x => 1; case _ => 0 }", "0"},
+		{"def main(): Int = (1, 2) match { case (x, y) if x == y => 0; case (x, y) => y }", "2"},
+		{"def main(): Int = (2, 2) match { case (x, y) if (x == y) => x; case _ => 0 }", "2"},
+		{"def main(): Int = true match { case x if !x => 0; case _ => 1 }", "1"},
+		{"def main(): Int = true match { case x if (x: Boolean) => 1; case _ => 0 }", "1"},
+		{"def accept(f: Int => Boolean): Boolean = f(2)\ndef main(): Int = 1 match { case x if accept(y => y == 2) => x; case _ => 0 }", "1"},
+		{"def main(): Int = true match { case x if (x match { case y if y => true; case _ => false }) => 1; case _ => 0 }", "1"},
+		{"def main(): Int = { val f: Int => Int = x => x + 1; f(2) }", "3"},
+	} {
+		info, diags, err := Load([]Source{{Name: "case-guard.scala", Text: tt.src}})
+		if err != nil {
+			t.Errorf("load %s: %v\n%s", tt.src, err, diags.Render())
+			continue
+		}
+		compiled, vmErr := Compile(info)
+		reference, evalErr := Eval(info)
+		if vmErr != nil || evalErr != nil {
+			t.Errorf("%s: VM %v, eval %v", tt.src, vmErr, evalErr)
+			continue
+		}
+		if compiled.Value != tt.value || reference.Value != tt.value {
+			t.Errorf("%s: VM %q, eval %q, want %q", tt.src, compiled.Value, reference.Value, tt.value)
+		}
+	}
+}
