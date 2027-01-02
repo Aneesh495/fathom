@@ -349,7 +349,7 @@ func (p *Parser) looksLikeLambda() bool {
 		case token.RParen:
 			depth--
 			if depth == 0 {
-				return j+1 < len(p.toks) && p.toks[j+1].Kind == token.Arrow
+				return j+1 < len(p.toks) && j+1 != p.caseGuardEnd && p.toks[j+1].Kind == token.Arrow
 			}
 		case token.EOF:
 			return false
@@ -702,11 +702,51 @@ func (p *Parser) parseCase() *ast.CaseClause {
 	pat := p.parsePattern()
 	var guard ast.Expr
 	if p.eat(token.If) {
-		guard = p.parseExpr()
+		guard = p.parseCaseGuard()
 	}
 	p.expect(token.Arrow)
 	body := p.parseCaseBody()
 	return &ast.CaseClause{S: span.Merge(sp, body.Span()), Pat: pat, Guard: guard, Body: body}
+}
+
+// parseCaseGuard reserves the first un-nested arrow for the enclosing case.
+// Lambda expressions in parenthesized arguments and nested matches remain
+// ordinary expressions. Exposing the boundary as EOF prevents primary and
+// type parsers from interpreting it as a lambda or function-type arrow.
+func (p *Parser) parseCaseGuard() ast.Expr {
+	previous := p.caseGuardEnd
+	var parens, brackets, braces int
+	for i := p.i; i < len(p.toks) && (previous == 0 || i < previous); i++ {
+		k := p.toks[i].Kind
+		if parens == 0 && brackets == 0 && braces == 0 {
+			if k == token.Arrow {
+				p.caseGuardEnd = i
+				break
+			}
+			if k == token.Case || k == token.RBrace || k == token.EOF {
+				break
+			}
+		}
+		switch k {
+		case token.LParen:
+			parens++
+		case token.RParen:
+			parens--
+		case token.LBrack:
+			brackets++
+		case token.RBrack:
+			brackets--
+		case token.LBrace:
+			braces++
+		case token.RBrace:
+			braces--
+		}
+		if parens < 0 || brackets < 0 || braces < 0 {
+			break
+		}
+	}
+	defer func() { p.caseGuardEnd = previous }()
+	return p.parseExpr()
 }
 
 func (p *Parser) parseCaseBody() ast.Expr {
